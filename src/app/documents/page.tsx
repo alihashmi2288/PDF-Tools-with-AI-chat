@@ -1,7 +1,4 @@
-"use client";
+import { permanentRedirect } from 'next/navigation';
 
-import { PDFReaderStudio } from "@/components/pdf/PDFReaderStudio";
-
-export default function DocumentsPage() {
-    return <PDFReaderStudio />;
-}
+/** The reader used to live here. */
+export default function Page() { permanentRedirect('/tools/view'); }

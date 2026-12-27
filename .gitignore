@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# copied from node_modules by scripts/copy-vendor.mjs
+/public/vendor
+
+# tests
+/tests/fixtures
+/test-results
+/playwright-report

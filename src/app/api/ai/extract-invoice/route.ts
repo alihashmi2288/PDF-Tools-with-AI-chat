@@ -1,71 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
-import { model } from "@/lib/gemini-client";
+import { arr, askJson, doc, needText, num, route, str } from '@/lib/server/ai';
 
-export async function POST(req: NextRequest) {
-    try {
-        const { text } = await req.json();
+export const maxDuration = 120;
+export const POST = route(async (body) => {
+  const d = await askJson(`${doc(needText(body.text), 'invoice')}
 
-        if (!text || text.trim().length === 0) {
-            return NextResponse.json({ error: "Document text is required." }, { status: 400 });
-        }
-
-        const prompt = `You are a financial accounting data extraction AI.
-Extract all structured data, line items, and totals from this invoice, receipt, or bank statement.
-
-DOCUMENT TEXT:
-${text.slice(0, 25000)}
-
-Respond ONLY with valid JSON matching this exact structure:
-{
-  "vendor": {
-    "name": "Vendor or Company Name",
-    "address": "Vendor Address or empty",
-    "email": "Email or empty",
-    "taxId": "VAT / Tax / Registration ID or empty"
-  },
-  "customer": {
-    "name": "Billed to Name or Client",
-    "address": "Client address or empty"
-  },
-  "invoiceDetails": {
-    "invoiceNumber": "Invoice / Reference Number",
-    "invoiceDate": "YYYY-MM-DD or as written",
-    "dueDate": "YYYY-MM-DD or as written",
-    "currency": "USD, EUR, GBP, etc."
-  },
-  "lineItems": [
-    {
-      "id": 1,
-      "description": "Item or Service description",
-      "quantity": 1,
-      "unitPrice": 100.00,
-      "taxRate": "10%",
-      "total": 100.00
-    }
-  ],
-  "totals": {
-    "subtotal": 100.00,
-    "taxAmount": 10.00,
-    "discount": 0.00,
-    "shipping": 0.00,
-    "grandTotal": 110.00
-  }
-}`;
-
-        const result = await model.generateContent({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json" }
-        });
-
-        const responseText = result.response.text();
-        const data = JSON.parse(responseText);
-
-        return NextResponse.json(data);
-    } catch (error: any) {
-        console.error("Invoice extraction API error:", error);
-        return NextResponse.json(
-            { error: error?.message || "Failed to extract invoice data" },
-            { status: 500 }
-        );
-    }
-}
+Copy the details of this invoice or receipt exactly as printed. Leave a field empty, or 0 for amounts, when it isn't there; don't calculate or guess. Numbers without currency signs or thousands separators.
+Reply with JSON: {"vendor":"","vendorTaxId":"","customer":"","number":"","date":"","due":"","currency":"USD","items":[{"description":"","quantity":1,"unitPrice":0,"total":0}],"subtotal":0,"tax":0,"discount":0,"shipping":0,"total":0}`);
+  const s = (k: string) => str(d[k], 300);
+  return {
+    vendor: s('vendor'), vendorTaxId: s('vendorTaxId'), customer: s('customer'), number: s('number'), date: s('date'), due: s('due'), currency: s('currency'),
+    items: arr(d.items).slice(0, 1000).map((i) => ({ description: str(i?.description, 500), quantity: num(i?.quantity), unitPrice: num(i?.unitPrice), total: num(i?.total) })),
+    subtotal: num(d.subtotal), tax: num(d.tax), discount: Math.abs(num(d.discount)), shipping: num(d.shipping), total: num(d.total),
+  };
+});

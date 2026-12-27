@@ -26,7 +26,7 @@ export function PDFKitLogo({
       viewBox="0 0 32 32"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("flex-shrink-0 transition-transform group-hover:scale-105", className)}
+      className={cn("flex-shrink-0", className)}
       {...props}
     >
       <defs>

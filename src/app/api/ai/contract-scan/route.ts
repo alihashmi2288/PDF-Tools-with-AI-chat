@@ -1,81 +1,18 @@
-import { NextRequest, NextResponse } from "next/server";
-import { model } from "@/lib/gemini-client";
+import { arr, askJson, doc, needText, route, str } from '@/lib/server/ai';
 
-export async function POST(req: NextRequest) {
-    try {
-        const { originalText, revisedText, mode } = await req.json();
+export const maxDuration = 120;
+export const POST = route(async (body) => {
+  const text = needText(body.text), revised = body.revised ? needText(body.revised) : '';
+  const role = str(body.role, 100);
+  const d = await askJson(`${doc(text, revised ? 'original' : 'contract')}${revised ? `\n\n${doc(revised, 'revised')}` : ''}
 
-        let prompt = "";
-        if (mode === "compare" && originalText && revisedText) {
-            prompt = `You are an elite legal contract expert and risk auditor. 
-Compare the following ORIGINAL CONTRACT version with the REVISED/COUNTERPARTY CONTRACT version.
-Identify all modifications, added liabilities, hidden traps, changes to indemnification, altered dollar amounts/fees, and shifted deadlines.
-
-ORIGINAL CONTRACT:
-${originalText.slice(0, 15000)}
-
-REVISED CONTRACT:
-${revisedText.slice(0, 15000)}
-
-Respond ONLY with valid JSON in this exact structure:
-{
-  "overallRiskScore": 65, // number from 0 (safest) to 100 (highest risk)
-  "riskLevel": "High" | "Medium" | "Low",
-  "executiveSummary": "Concise 2-3 sentence overview of major changes and threats.",
-  "flaggedClauses": [
-    {
-      "title": "Clause name (e.g. Indemnification & Liability Limit)",
-      "severity": "high" | "medium" | "low",
-      "originalSnippet": "Exact or summarized text from original",
-      "revisedSnippet": "Changed text in revision",
-      "riskExplanation": "Why this change creates risk or exposes the user",
-      "counterRecommendation": "Recommended negotiating counter-clause"
-    }
-  ],
-  "favorableChanges": ["List of any changes that actually favor the user"],
-  "checklistForCounsel": ["Key points to review with an attorney"]
-}`;
-        } else {
-            prompt = `You are an elite legal contract expert and risk auditor.
-Audit the following contract for hidden liabilities, unilateral termination rights, excessive penalty fees, IP assignment traps, and one-sided indemnity clauses.
-
-CONTRACT TEXT:
-${(originalText || revisedText || "").slice(0, 25000)}
-
-Respond ONLY with valid JSON in this exact structure:
-{
-  "overallRiskScore": 55, // number from 0 to 100
-  "riskLevel": "High" | "Medium" | "Low",
-  "executiveSummary": "Concise 2-3 sentence audit summary.",
-  "flaggedClauses": [
-    {
-      "title": "Clause name",
-      "severity": "high" | "medium" | "low",
-      "originalSnippet": "The clause text from the contract",
-      "revisedSnippet": "",
-      "riskExplanation": "Why this poses risk",
-      "counterRecommendation": "Recommended safer language"
-    }
-  ],
-  "favorableChanges": ["Standard or balanced protections found"],
-  "checklistForCounsel": ["Key points to negotiate"]
-}`;
-        }
-
-        const result = await model.generateContent({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json" }
-        });
-        
-        const text = result.response.text();
-        const data = JSON.parse(text);
-
-        return NextResponse.json(data);
-    } catch (error: any) {
-        console.error("Contract scan API error:", error);
-        return NextResponse.json(
-            { error: error?.message || "Failed to analyze contract" },
-            { status: 500 }
-        );
-    }
-}
+${revised ? 'Compare the revised contract with the original. Report changes that shift risk, money, deadlines, liability, ownership or the right to end the agreement. Ignore wording changes with no effect.' : 'Review this contract for clauses that could hurt the person signing it: liability, one-sided termination, penalties, automatic renewal, ownership of work, payment terms, indemnity.'}
+Read it from the side of ${role || 'the person who received it'}. Quote the contract word for word in "quote"${revised ? ' (from the revised version) and "before" (from the original, or empty if the clause is new)' : ''}. Explain in plain language a non-lawyer understands. Only include real findings.
+Reply with JSON: {"summary":"2 or 3 sentences","clauses":[{"title":"…","severity":"high"|"medium"|"low","page":3,"quote":"…","before":"…","why":"…","ask":"wording or change to ask for"}],"fair":["points that are fair or in their favour"],"questions":["questions to put to a lawyer"]}`);
+  const rank = { high: 0, medium: 1, low: 2 } as Record<string, number>;
+  return {
+    summary: str(d.summary),
+    clauses: arr(d.clauses).map((c) => ({ title: str(c?.title, 200), severity: c?.severity in rank ? c.severity : 'medium', page: Number(c?.page) || 0, quote: str(c?.quote), before: str(c?.before), why: str(c?.why), ask: str(c?.ask) })).sort((a, b) => rank[a.severity] - rank[b.severity]),
+    fair: arr(d.fair).map((x) => str(x)).filter(Boolean), questions: arr(d.questions).map((x) => str(x)).filter(Boolean),
+  };
+});

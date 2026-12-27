@@ -1,100 +1,48 @@
 # PDFKit
 
-A modern, responsive web application for managing PDF files, featuring AI-powered tools, document converters, and a sleek user interface.
+Free PDF tools that run inside the browser: merge, split, compress, organize, edit, sign, redact, compare, OCR and convert. Files stay on the user's device. The six **Ask AI** tools are the exception: they send a document's text to Google Gemini.
 
-## Features
+## Run it
 
-### PDF Tools
-- **Merge PDFs**: Combine multiple PDF documents into one
-- **Split PDF**: Extract specific pages or separate documents
-- **Compress PDF**: Optimize file size without quality loss
-- **Edit PDF**: Add text, shapes, and images to PDFs
-- **OCR**: Extract text from scanned images and PDFs
-
-### Document Converters
-- **Images to PDF**: Convert JPG, PNG, and other images to PDF
-- **DOCX to PDF**: Convert Word documents to PDF
-- **Excel to PDF**: Convert spreadsheets to PDF with table formatting
-- **CSV to PDF**: Convert CSV data to formatted PDF tables
-- **Markdown to PDF**: Convert Markdown files to formatted PDFs
-
-### AI Integration
-- **Chat with PDFs**: Use Google's Gemini AI to summarize content, ask questions, and extract insights from your documents
-
-### Modern UI
-- Responsive design for desktop and mobile
-- Dark/Light mode support
-- Smooth animations and transitions
-- Polished blue/cyan theme
-- Intuitive user experience
-
-## Tech Stack
-
-- **Framework**: [Next.js 16](https://nextjs.org/)
-- **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **Styling**: [Tailwind CSS 4](https://tailwindcss.com/), [shadcn/ui](https://ui.shadcn.com/)
-- **PDF Processing**: [pdf-lib](https://pdf-lib.js.org/), [pdfjs-dist](https://mozilla.github.io/pdf.js/), [react-pdf](https://react-pdf.org/)
-- **Document Conversion**: [mammoth](https://github.com/mwilliamson/mammoth.js) (DOCX), [xlsx](https://sheetjs.com/) (Excel), [papaparse](https://www.papaparse.com/) (CSV), [marked](https://marked.js.org/) (Markdown), [jsPDF](https://github.com/parallax/jsPDF)
-- **AI**: [Google Generative AI (Gemini)](https://ai.google.dev/)
-- **OCR**: [Tesseract.js](https://tesseract.projectnaptha.com/)
-
-## Getting Started
-
-Follow these steps to set up and run the project locally.
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) (v18 or higher recommended)
-
-### Installation
-
-1.  Clone the repository:
-    ```bash
-    git clone <repository-url>
-    cd pdf-web-app
-    ```
-
-2.  Install dependencies:
-    ```bash
-    npm install
-    ```
-
-### Environment Setup
-
-1.  Create a `.env.local` file in the root directory.
-2.  Add your Google Gemini API key:
-    ```env
-    NEXT_PUBLIC_GEMINI_API_KEY=your_api_key_here
-    ```
-
-### Running the App
-
-Run the development server:
+Node.js 20 or newer.
 
 ```bash
+npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-## Learn More
+### Settings (`.env.local`)
 
-To learn more about the technologies used in this project:
+| Name | Needed for |
+|---|---|
+| `GEMINI_API_KEY` | Ask AI tools. Keep it server-side: never give it a `NEXT_PUBLIC_` prefix, which would publish the key to every visitor. |
+| `GEMINI_MODEL` | Optional. Defaults to `gemini-2.5-flash`. |
+| `NEXT_PUBLIC_SITE_URL` | The public address, for canonical links and the sitemap. |
 
-- [Next.js Documentation](https://nextjs.org/docs)
-- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
-- [Google AI Studio](https://aistudio.google.com/)
+## How it's put together
 
+- `src/lib/tools.ts`: the one list of tools. Menus, search, home page, metadata, sitemap and routes all come from it.
+- `src/lib/specs.ts`: options and behaviour for tools that follow "choose files, set options, run".
+- `src/lib/engine/`: the PDF work itself, with no UI code.
+- `src/components/tool/`: the shared tool screen, plus the page organizer, editor and signing, redaction and crop, compare, reader and forms.
+- `src/components/ai/`, `src/app/api/`, `src/lib/server/ai.ts`: AI screens and the checked, rate-limited routes behind them.
+- `scripts/copy-vendor.mjs`: copies the PDF and OCR runtimes into `public/vendor` before `dev` and `build`, so nothing is loaded from a CDN except OCR language data.
 
-## Deploy on Vercel
+**To add a simple tool**, add an entry to `tools.ts` and one to `specs.ts`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Test it
 
-1.  Push your code to a Git repository (GitHub, GitLab, or Bitbucket).
-2.  Import your project into Vercel.
-3.  **Important**: During the import process, expand the **Environment Variables** section and add your Gemini API key:
-    - **Key**: `NEXT_PUBLIC_GEMINI_API_KEY`
-    - **Value**: `your_actual_api_key_here`
-4.  Click **Deploy**.
+```bash
+npm run build
+npm test
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The suite uses installed Google Chrome, opens the files each tool produces, and checks what is inside them.
+
+## Known limits
+
+- PDF to Word doesn't carry pictures over; use Extract images.
+- PDF/A output follows PDF/A-2b, but check it with a validator such as veraPDF where certification matters.
+- The AI rate limit is kept in memory per server. Put a shared limiter in front of a busy public site.
