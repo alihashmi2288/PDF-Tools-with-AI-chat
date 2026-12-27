@@ -193,7 +193,7 @@ export default function EditTool({ slug }: { slug: string }) {
       <FileBar file={file} onReset={startOver} />
       <div className="sheet lift sticky top-[4.5rem] z-20 mb-5 grid grid-cols-[minmax(0,1fr)] gap-2 p-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-1.5 overflow-x-auto px-2 py-1 [&>*]:shrink-0 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:p-0">{signing ? <>
+          <fieldset disabled={!sizes.length} aria-label="Tools" className="min-w-0 -mx-2 flex w-[calc(100%+1rem)] items-center gap-1.5 overflow-x-auto px-2 py-1 [&>*]:shrink-0 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:p-0">{signing ? <>
             <button className="btn btn-sm" onClick={() => setDialog(true)}><Signature />{sig ? 'New signature' : 'Add signature'}</button>
             {sig && <button className="btn btn-sm" onClick={() => image(sig.blob, 0.28)}><Copy />Place again</button>}
             <button className="btn btn-sm" aria-pressed={tool === 'text'} onClick={() => setTool('text')}><Type />Text</button>
@@ -203,7 +203,7 @@ export default function EditTool({ slug }: { slug: string }) {
             {TOOLS.map(([t, name, I]) => <button key={t} className="btn btn-sm !px-2.5" aria-pressed={tool === t} title={name} onClick={() => { setTool(t); if (t !== 'select') setSel(null); }}><I /><span className={['rect', 'ellipse', 'line', 'arrow'].includes(t) ? 'sm:sr-only' : 'sm:sr-only xl:not-sr-only'}>{name}</span></button>)}
             <button className="btn btn-sm !px-2.5" title="Picture" onClick={() => picker.current?.click()}><ImagePlus /><span className="sm:sr-only xl:not-sr-only">Picture</span></button>
             <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) image(f, 0.4); e.target.value = ''; }} />
-          </>}</div>
+          </>}</fieldset>
           <span className="ml-auto flex items-center gap-1">
             <button className="btn btn-quiet btn-icon" aria-label="Undo" disabled={!past.current.length} onClick={() => step(past, future)}><Undo2 /></button>
             <button className="btn btn-quiet btn-icon" aria-label="Redo" disabled={!future.current.length} onClick={() => step(future, past)}><Redo2 /></button>

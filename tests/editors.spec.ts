@@ -63,6 +63,15 @@ test('sign: draw, date, tick, on every page', async ({ page }) => {
   const r = await save(page); expect(r.name).toBe('second-signed.pdf'); expect((await texts(r.bytes))[0]).toContain(String(new Date().getFullYear()));
 });
 
+for (const [slug, button] of [['redact', 'Email addresses'], ['sign', 'Tick'], ['edit', 'Text']] as const)
+  test(`${slug}: nothing can be added, then lost, while the PDF is still opening`, async ({ page }) => {
+    await page.route('**/pdf.worker.min.mjs', async (r) => { await new Promise((ok) => setTimeout(ok, 3000)); await r.continue(); });
+    await open(page, slug, 'report.pdf'); const b = page.getByRole('button', { name: button, exact: true });
+    await expect(b).toBeDisabled(); await b.click(); // waits until the PDF is open
+    if (slug === 'edit') return void await expect(b).toHaveAttribute('aria-pressed', 'true');
+    if (slug === 'redact') await expect(page.getByText('6 marked')).toBeVisible(); else await expect(page.getByTestId('item-text')).toHaveCount(1);
+    await page.waitForTimeout(1000); await (slug === 'redact' ? expect(page.getByText('6 marked')).toBeVisible() : expect(page.getByTestId('item-text')).toHaveCount(1));
+  });
 test('sign by typing', async ({ page }) => {
   await open(page, 'sign', 'rotated.pdf'); await expect(page.locator('[data-page="0"] canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Add signature' }).click(); await page.getByLabel('Type', { exact: true }).check({ force: true }); await page.getByRole('textbox', { name: 'Your name' }).fill('Sana Iqbal');

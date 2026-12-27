@@ -127,9 +127,9 @@ export default function AreaTool({ slug }: { slug: string }) {
           </> : <>
             <p>Drag over anything private, or let the search mark it for you.</p>
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) find(new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'gi'), `“${q.trim()}”`); }}>
-              <input className="field" aria-label="Find text to redact" placeholder="Name or phrase" value={q} onChange={(e) => setQ(e.target.value)} /><button className="btn btn-icon shrink-0" aria-label="Mark matches" disabled={finding}><Search /></button>
+              <input className="field" aria-label="Find text to redact" placeholder="Name or phrase" value={q} onChange={(e) => setQ(e.target.value)} /><button className="btn btn-icon shrink-0" aria-label="Mark matches" disabled={finding || !pdf}><Search /></button>
             </form>
-            <div className="grid gap-2">{PATTERNS.map(([name, re]) => <button key={name} className="btn btn-sm justify-start" disabled={finding} onClick={() => find(re, name)}>{name}</button>)}</div>
+            <div className="grid gap-2">{PATTERNS.map(([name, re]) => <button key={name} className="btn btn-sm justify-start" disabled={finding || !pdf} onClick={() => find(re, name)}>{name}</button>)}</div>
             <div className="flex items-center gap-3"><span className="font-semibold">Fill</span>{[['#000000', 'Black'], ['#ffffff', 'White']].map(([c, name]) => <label key={c} className="flex items-center gap-2"><input type="radio" name="fill" checked={color === c} onChange={() => setColor(c)} />{name}</label>)}</div>
             <div className="flex items-center justify-between"><p role="status">{boxes.length} marked</p><button className="btn btn-sm btn-quiet" disabled={!past.current.length} onClick={() => setBoxes(past.current.pop() ?? [])}><Undo2 />Undo</button></div>
           </>}
