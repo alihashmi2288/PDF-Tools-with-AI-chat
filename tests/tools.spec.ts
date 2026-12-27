@@ -142,6 +142,13 @@ test.describe('stamps land where a reader expects, on rotated and offset pages',
     d = await PDFDocument.load((await save(page)).bytes); expect(Math.round(d.getPage(5).getCropBox().x)).toBe(149);
     await open(page, 'grayscale-pdf', 'photos.pdf'); await run(page, 'Convert to black and white'); expect(await pages((await save(page)).bytes)).toBe(2);
   });
+  test('details typed before a slow connection finishes reading the file are kept, and so are the rest', async ({ page }) => {
+    await page.goto('/tools/metadata'); await page.waitForTimeout(1500);
+    await page.route('**/_next/static/chunks/**', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+    await page.getByTestId('file').first().setInputFiles('tests/fixtures/report.pdf'); await page.getByLabel('Title').fill('Typed early');
+    await expect(page.getByLabel('PDF software')).not.toHaveValue(''); await run(page, 'Save details');
+    const d = await PDFDocument.load((await save(page)).bytes, { updateMetadata: false }); expect(d.getTitle()).toBe('Typed early'); expect(d.getProducer()).toBeTruthy();
+  });
   test('metadata can be read, changed and wiped', async ({ page }) => {
     await open(page, 'metadata', 'report.pdf'); await page.getByLabel('Title').fill('Budget علی'); await run(page, 'Save details');
     let d = await PDFDocument.load((await save(page)).bytes, { updateMetadata: false }); expect(d.getTitle()).toBe('Budget علی');

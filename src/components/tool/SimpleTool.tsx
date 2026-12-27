@@ -20,18 +20,24 @@ export default function SimpleTool({ slug }: { slug: string }) {
   const min = spec.min ?? 1;
   const typed = min === 0;
   const [first] = files;
+  const touched = useRef(new Set<string>()), [readFrom, setReadFrom] = useState<File>();
+  const reading = !!spec.prepare && !!first && readFrom !== first && !job.error; // saving now would blank details not read yet
 
   useEffect(() => {
-    reset();
+    reset(); touched.current.clear();
     if (!first || !spec.prepare) return;
     let live = true;
-    spec.prepare(first).then((o) => live && setOpts((p) => ({ ...p, ...o }))).catch((e) => live && fail(e));
+    spec.prepare(first).then((o) => {
+      if (!live) return;
+      const mine = touched.current; // whatever was typed while the file was being read wins
+      setOpts((p) => ({ ...p, ...Object.fromEntries(Object.entries(o).filter(([k]) => !mine.has(k))) })); setReadFrom(first);
+    }).catch((e) => live && fail(e));
     return () => { live = false; };
   }, [first, spec, reset, fail]);
 
-  const change = (o: Opts) => { setOpts((p) => ({ ...p, ...o })); if (job.error) reset(); };
+  const change = (o: Opts) => { Object.keys(o).forEach((k) => touched.current.add(k)); setOpts((p) => ({ ...p, ...o })); if (job.error) reset(); };
   const startOver = () => { reset(); setFiles([]); setOpts(spec.defaults); };
-  const go = (e?: React.FormEvent) => { e?.preventDefault(); if (!job.busy) job.run((p) => spec.run(files, opts, p)); };
+  const go = (e?: React.FormEvent) => { e?.preventDefault(); if (!job.busy && !reading) job.run((p) => spec.run(files, opts, p)); };
 
   if (job.result) return <Results result={job.result} slug={slug} onBack={spec.fields.length ? reset : undefined} onReset={startOver} />;
   if (!files.length && !typed) return <FileDrop exts={takes(tool)} multiple={spec.multiple} onFiles={setFiles} />;
@@ -52,7 +58,7 @@ export default function SimpleTool({ slug }: { slug: string }) {
         {side.map((f) => <FieldInput key={f.key} field={f} opts={opts} change={change} />)}
         {spec.sample && !files.length && <button type="button" className="btn btn-sm justify-self-start" onClick={() => change(spec.sample!.opts)}>{spec.sample.label}</button>}
         <Problem error={job.error} files={files} />
-        {job.busy ? <Working at={job.at} label={job.label} onCancel={reset} /> : <button className="btn btn-main min-h-12 text-base" disabled={short}>{spec.action}</button>}
+        {job.busy ? <Working at={job.at} label={job.label} onCancel={reset} /> : <button className="btn btn-main min-h-12 text-base" disabled={short || reading}>{spec.action}</button>}
         {short && <p className="text-soft">Add at least {min} files.</p>}
         {!job.busy && files.length > 0 && <button type="button" className="btn btn-quiet btn-sm" onClick={startOver}>Start over</button>}
       </div>
