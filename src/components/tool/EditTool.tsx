@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight, Bold, Calendar, Check, Circle, Copy, Eraser, Highlighter, ImagePlus, Italic, Minus, MousePointer2, PenLine, Redo2, Signature, Square, Trash2, Type, Undo2, WholeWord, ZoomIn, ZoomOut, type LucideIcon,
 } from 'lucide-react';
-import { CSS_FAMILY, UserError, baseName, pdfBlob, type Family } from '@/lib/engine/core';
-import { LINE_HEIGHT, burn, type Item } from '@/lib/engine/burn';
+import { CSS_FAMILY, LINE_HEIGHT, UserError, baseName, pdfBlob, type Family } from '@/lib/engine/basics';
+import type { Item } from '@/lib/engine/burn';
 import type { PageText } from '@/lib/engine/layout';
 import type { Result } from '@/lib/specs';
 import { useApp } from '@/components/shell/Providers';
@@ -180,7 +180,7 @@ export default function EditTool({ slug }: { slug: string }) {
   const save = () => { setEditing(null); job.run(async () => {
     const use = live.current.filter((i) => i.type !== 'text' || i.text?.trim());
     if (!use.length) throw new UserError(signing ? 'Add your signature to a page first.' : 'You haven’t added anything yet.');
-    return { outputs: [{ name: `${baseName(file.name)}-${signing ? 'signed' : 'edited'}.pdf`, blob: pdfBlob(await burn(file, use)) }], message: signing ? 'Your PDF is signed.' : 'Your changes are saved in a new copy.', warn: signing ? 'This is a picture of your signature, which most everyday agreements accept. It isn’t a certificate-based digital signature.' : undefined };
+    return { outputs: [{ name: `${baseName(file.name)}-${signing ? 'signed' : 'edited'}.pdf`, blob: pdfBlob(await (await import('@/lib/engine/burn')).burn(file, use)) }], message: signing ? 'Your PDF is signed.' : 'Your changes are saved in a new copy.', warn: signing ? 'This is a picture of your signature, which most everyday agreements accept. It isn’t a certificate-based digital signature.' : undefined };
   }); };
   const startOver = () => { job.reset(); setFiles([]); };
 

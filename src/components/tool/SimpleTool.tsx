@@ -5,9 +5,8 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { Eye, EyeOff, FileText, GripVertical, X } from 'lucide-react';
 import { SPECS, type Field, type Opts, type Result } from '@/lib/specs';
-import { UserError, explain, formatSize } from '@/lib/engine/core';
+import { OCR_LANGS, UserError, explain, formatSize } from '@/lib/engine/basics';
 import { extOf, takes, toolBySlug } from '@/lib/tools';
-import { OCR_LANGS } from '@/lib/engine/ocr';
 import { FileDrop } from './FileDrop';
 import { Problem, Results, Working, useFiles, useJob } from './common';
 

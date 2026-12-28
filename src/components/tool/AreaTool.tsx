@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Search, Undo2, X } from 'lucide-react';
-import { UserError, baseName, pdfBlob } from '@/lib/engine/core';
+import { UserError, baseName, pdfBlob } from '@/lib/engine/basics';
 import type { PageText } from '@/lib/engine/layout';
 import type { Box } from '@/lib/engine/pages';
 import type { Result } from '@/lib/specs';

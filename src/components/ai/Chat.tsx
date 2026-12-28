@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Square, X } from 'lucide-react';
-import { explain, type UserError } from '@/lib/engine/core';
+import { explain, type UserError } from '@/lib/engine/basics';
 import { AI_LIMIT, cutNote, post, textOf } from '@/lib/ai-client';
 import { FileDrop } from '@/components/tool/FileDrop';
 import { CopyButton, PageView, Problem, useFiles, usePdf, useWidth } from '@/components/tool/common';

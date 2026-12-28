@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { Check, Copy, Download, FileText, Package } from 'lucide-react';
-import { Output, Progress, UserError, explain, formatSize, zip } from '@/lib/engine/core';
+import { Output, Progress, UserError, explain, formatSize, zip } from '@/lib/engine/basics';
 import { extOf, toolBySlug, toolPath, toolsFor } from '@/lib/tools';
 import { useApp } from '@/components/shell/Providers';
 import { ToolIcon } from '@/components/shell/ToolIcon';

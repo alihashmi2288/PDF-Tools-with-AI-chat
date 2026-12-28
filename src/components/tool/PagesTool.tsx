@@ -5,7 +5,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Check, CopyPlus, FilePlus2, GripVertical, RotateCcw, RotateCw, Trash2, Undo2 } from 'lucide-react';
-import { UserError, baseName, formatRanges, loadPdf, parseRanges, pdfBlob } from '@/lib/engine/core';
+import { UserError, baseName, formatRanges, parseRanges, pdfBlob } from '@/lib/engine/basics';
 import type { Result } from '@/lib/specs';
 import { FileDrop } from './FileDrop';
 import { FileBar, Opening, Problem, Results, Working, useFiles, useJob, useNear } from './common';
@@ -82,6 +82,7 @@ export default function PagesTool({ slug }: { slug: string }) {
     if (picks && !organize && !sel.size) throw new UserError('Click at least one page first.');
     if (!chosen.length) throw new UserError('That would leave no pages. Keep at least one.');
     if (mode === 'rotate' && cards.every((c) => !c.rotate)) throw new UserError('Turn at least one page first.');
+    const { loadPdf } = await import('@/lib/engine/core');
     const docs = await Promise.all(sources.map((s) => loadPdf(s.file)));
     const first = docs[0].getPage(0).getCropBox();
     const pick = (c: Card) => ({ src: c.src, index: c.index, rotate: c.rotate, size: [first.width, first.height] as [number, number] });

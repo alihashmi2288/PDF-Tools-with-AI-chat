@@ -1,5 +1,5 @@
 import { BlendMode, LineCapStyle, PDFImage } from 'pdf-lib';
-import { Family, embedAnyImage, hexColor, inVisualSpace, loadPdf, prepareText } from './core';
+import { LINE_HEIGHT, Family, embedAnyImage, hexColor, inVisualSpace, loadPdf, prepareText } from './core';
 
 /** Something placed on a page. x, y, w, h and points are fractions of the page as displayed, from the top left. */
 export interface Item {
@@ -15,10 +15,8 @@ export interface Item {
   points?: [number, number][];
 }
 
-export const LINE_HEIGHT = 1.2;
 /** Distance from the top of a line box to the baseline, as a share of the font size. Matches how browsers set Arial, Times and Courier. */
 export const BASELINE = 0.93;
-
 
 export async function burn(src: Blob, items: Item[]) {
   const doc = await loadPdf(src);

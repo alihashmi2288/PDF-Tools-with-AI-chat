@@ -2,60 +2,9 @@ import {
   PDFDocument, PDFFont, PDFPage, StandardFonts, concatTransformationMatrix, degrees,
   popGraphicsState, pushGraphicsState, rgb,
 } from 'pdf-lib';
+import { CSS_FAMILY, UserError, canvasBlob, explain, type Family } from './basics';
 
-/** An error whose message is written for the person using the app. */
-export class UserError extends Error {
-  constructor(message: string, public action?: { label: string; href: string }) {
-    super(message);
-    this.name = 'UserError';
-  }
-}
-
-export interface Output {
-  name: string;
-  blob: Blob;
-}
-
-export type Progress = (fraction: number, label?: string) => void;
-
-export const baseName = (name: string) => name.replace(/\.[^/.]+$/, '') || 'document';
-
-export const safeName = (name: string) =>
-  name.replace(/[/\\?%*:|"<>\u0000-\u001f]/g, '_').trim().slice(0, 80) || 'untitled';
-
-export { formatSize } from './size';
-
-export const pdfBlob = (bytes: Uint8Array) => new Blob([bytes as BlobPart], { type: 'application/pdf' });
-
-/** Lets the browser paint between units of heavy work. */
-export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
-
-export async function zip(outputs: Output[], name: string): Promise<Output> {
-  const JSZip = (await import('jszip')).default;
-  const z = new JSZip();
-  const used = new Set<string>();
-  for (const o of outputs) {
-    let n = o.name;
-    for (let i = 2; used.has(n.toLowerCase()); i++) n = o.name.replace(/(\.[^.]+)?$/, ` (${i})$1`);
-    used.add(n.toLowerCase());
-    z.file(n, o.blob);
-  }
-  return { name, blob: await z.generateAsync({ type: 'blob', compression: 'DEFLATE' }) };
-}
-
-/** Turns any thrown value into something worth showing. */
-export function explain(err: unknown): UserError {
-  if (err instanceof UserError) return err;
-  const msg = err instanceof Error ? err.message : String(err);
-  const name = err instanceof Error ? err.name : '';
-  if (/encrypted/i.test(msg) || name === 'PasswordException')
-    return new UserError('This PDF is password-protected. Unlock it first, then try again.', { label: 'Unlock PDF', href: '/tools/unlock' });
-  if (name === 'InvalidPDFException' || /No PDF header|Failed to parse|Invalid PDF|reading 'Pages'|Expected instance of PDF/i.test(msg))
-    return new UserError('This file is damaged or isn’t really a PDF. Repair may be able to recover it.', { label: 'Repair PDF', href: '/tools/repair' });
-  if (/memory|allocation|Invalid array length|canvas/i.test(msg))
-    return new UserError('Your browser ran out of memory on this file. Close some tabs, or split the PDF and work on smaller parts.');
-  return new UserError(msg ? `That didn’t work: ${msg}` : 'That didn’t work. Try again with a different file.');
-}
+export * from './basics';
 
 export async function loadPdf(src: Blob | Uint8Array): Promise<PDFDocument> {
   const bytes = src instanceof Uint8Array ? src : new Uint8Array(await src.arrayBuffer());
@@ -69,40 +18,6 @@ export async function loadPdf(src: Blob | Uint8Array): Promise<PDFDocument> {
     throw new UserError('This file is damaged or isn’t really a PDF. Repair may be able to recover it.', { label: 'Repair PDF', href: '/tools/repair' });
   }
   return doc;
-}
-
-/**
- * Parses "1-3, 5, 8-" style input into 0-based indices, in the order typed.
- * Throws with a specific message rather than dropping what it can't read.
- */
-export function parseRanges(input: string, total: number): number[][] {
-  const groups: number[][] = [];
-  for (const raw of input.split(/[,;]+/)) {
-    const part = raw.trim();
-    if (!part) continue;
-    const m = part.match(/^(\d+)?\s*(?:([-–—])\s*(\d+)?)?$/);
-    if (!m || (!m[1] && !m[3])) throw new UserError(`“${part}” isn’t a page or range. Try something like 1-3, 5, 8-${Math.max(9, total)}.`);
-    const from = m[1] ? +m[1] : 1;
-    const to = m[2] ? (m[3] ? +m[3] : total) : from;
-    if (Math.min(from, to) < 1 || Math.max(from, to) > total)
-      throw new UserError(`“${part}” is outside this document, which has ${total} page${total === 1 ? '' : 's'}.`);
-    const step = from <= to ? 1 : -1;
-    const g: number[] = [];
-    for (let p = from; step > 0 ? p <= to : p >= to; p += step) g.push(p - 1);
-    groups.push(g);
-  }
-  return groups;
-}
-
-export function formatRanges(indices: Iterable<number>): string {
-  const s = [...indices].map((i) => i + 1).sort((a, b) => a - b);
-  const out: string[] = [];
-  for (let i = 0; i < s.length; i++) {
-    const start = s[i];
-    while (s[i + 1] === s[i] + 1) i++;
-    out.push(start === s[i] ? `${start}` : `${start}-${s[i]}`);
-  }
-  return out.join(', ');
 }
 
 export const hexColor = (hex: string) => {
@@ -152,7 +67,6 @@ export function visualRectToUser(page: PDFPage, r: { x: number; y: number; w: nu
 // characters; everything else is drawn with the device's own fonts.
 // ---------------------------------------------------------------------------
 
-export type Family = 'sans' | 'serif' | 'mono';
 export interface TextStyle {
   size: number;
   family?: Family;
@@ -167,12 +81,6 @@ const FACES: Record<Family, [StandardFonts, StandardFonts, StandardFonts, Standa
   serif: [StandardFonts.TimesRoman, StandardFonts.TimesRomanBold, StandardFonts.TimesRomanItalic, StandardFonts.TimesRomanBoldItalic],
   mono: [StandardFonts.Courier, StandardFonts.CourierBold, StandardFonts.CourierOblique, StandardFonts.CourierBoldOblique],
 };
-export const CSS_FAMILY: Record<Family, string> = {
-  sans: 'Arial, Helvetica, sans-serif',
-  serif: '"Times New Roman", Times, serif',
-  mono: '"Courier New", Courier, monospace',
-};
-
 const fontCache = new WeakMap<PDFDocument, Map<string, PDFFont>>();
 export async function getFont(doc: PDFDocument, s: Pick<TextStyle, 'family' | 'bold' | 'italic'>): Promise<PDFFont> {
   const face = FACES[s.family ?? 'sans'][(s.bold ? 1 : 0) + (s.italic ? 2 : 0)];
@@ -215,9 +123,6 @@ async function rasterText(text: string, s: TextStyle) {
     pad: pad / RASTER, desc: desc / RASTER, advance: mt.width / RASTER,
   };
 }
-
-export const canvasBlob = (c: HTMLCanvasElement, type: string, q?: number) =>
-  new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('canvas export failed'))), type, q));
 
 /** A single line of text, measured once and drawable on any number of pages. */
 export async function prepareText(doc: PDFDocument, text: string, s: TextStyle) {

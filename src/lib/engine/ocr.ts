@@ -2,12 +2,6 @@ import { PDFDocument } from 'pdf-lib';
 import { Progress, UserError, embedAnyImage, inVisualSpace, loadPdf } from './core';
 import { openPdf, renderPage } from './pdfjs';
 
-export const OCR_LANGS: [string, string][] = [
-  ['eng', 'English'], ['urd', 'Urdu'], ['ara', 'Arabic'], ['hin', 'Hindi'], ['ben', 'Bengali'], ['fas', 'Persian'], ['spa', 'Spanish'], ['fra', 'French'],
-  ['deu', 'German'], ['ita', 'Italian'], ['por', 'Portuguese'], ['nld', 'Dutch'], ['pol', 'Polish'], ['rus', 'Russian'], ['ukr', 'Ukrainian'], ['tur', 'Turkish'],
-  ['chi_sim', 'Chinese (Simplified)'], ['chi_tra', 'Chinese (Traditional)'], ['jpn', 'Japanese'], ['kor', 'Korean'], ['vie', 'Vietnamese'], ['ind', 'Indonesian'],
-];
-
 /** Recognises text and lays it, invisibly, over the original pages, so the look and quality don't change. */
 export async function ocr(file: File, langs: string[], progress?: Progress) {
   const { createWorker } = await import('tesseract.js');

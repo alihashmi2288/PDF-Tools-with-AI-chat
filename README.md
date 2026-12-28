@@ -2,6 +2,8 @@
 
 Free PDF tools that run inside the browser: merge, split, compress, organize, edit, sign, redact, compare, OCR and convert. Files stay on the user's device. The six **Ask AI** tools are the exception: they send a document's text to Google Gemini.
 
+**Use it: https://pdf-kit-ai.vercel.app/**
+
 ## Run it
 
 Node.js 20 or newer.
@@ -23,14 +25,15 @@ Open http://localhost:3000.
 
 ## How it's put together
 
-- `src/lib/tools.ts`: the one list of tools. Menus, search, home page, metadata, sitemap and routes all come from it.
+- `src/lib/tools.ts`: the one list of tools. Menus, search, home page, sitemap and routes all come from it.
+- `src/lib/copy.ts`: each tool page's title, description, steps, limits and answers. Keep it true to what the tool does.
 - `src/lib/specs.ts`: options and behaviour for tools that follow "choose files, set options, run".
 - `src/lib/engine/`: the PDF work itself, with no UI code.
 - `src/components/tool/`: the shared tool screen, plus the page organizer, editor and signing, redaction and crop, compare, reader and forms.
 - `src/components/ai/`, `src/app/api/`, `src/lib/server/ai.ts`: AI screens and the checked, rate-limited routes behind them.
 - `scripts/copy-vendor.mjs`: copies the PDF and OCR runtimes into `public/vendor` before `dev` and `build`, so nothing is loaded from a CDN except OCR language data.
 
-**To add a simple tool**, add an entry to `tools.ts` and one to `specs.ts`.
+**To add a simple tool**, add an entry to `tools.ts`, one to `specs.ts` and one to `copy.ts`.
 
 ## Test it
 

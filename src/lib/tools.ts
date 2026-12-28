@@ -53,7 +53,7 @@ export const TOOLS: Tool[] = [
   { slug: 'metadata', name: 'Document details', desc: 'Edit or wipe the hidden title, author and software info.', cat: 'edit', icon: 'Tag', find: 'metadata properties author title remove hidden' },
 
   { slug: 'pdf-to-docx', name: 'PDF to Word', desc: 'Rebuild headings, lists and tables in an editable .docx.', cat: 'from', icon: 'FileText', find: 'doc microsoft editable' },
-  { slug: 'pdf-to-xlsx', name: 'PDF to Excel', desc: 'Pull tables into a spreadsheet, columns intact.', cat: 'from', icon: 'Sheet', find: 'xls table spreadsheet data' },
+  { slug: 'pdf-to-xlsx', name: 'PDF to Excel', desc: 'Pull tables into a spreadsheet you can edit.', cat: 'from', icon: 'Sheet', find: 'xls table spreadsheet data' },
   { slug: 'pdf-to-pptx', name: 'PDF to PowerPoint', desc: 'One slide per page, as pictures or editable text.', cat: 'from', icon: 'Presentation', find: 'ppt slides' },
   { slug: 'pdf-to-images', name: 'PDF to image', desc: 'Save pages as JPG, PNG or WebP.', cat: 'from', icon: 'Image', find: 'jpg jpeg png picture webp' },
   { slug: 'extract-images', name: 'Extract images', desc: 'Save the original pictures placed in a PDF.', cat: 'from', icon: 'Images', find: 'photos pictures pull out' },
@@ -62,7 +62,7 @@ export const TOOLS: Tool[] = [
   { slug: 'pdf-to-html', name: 'PDF to HTML', desc: 'A tidy web page that reads well on a phone.', cat: 'from', icon: 'Globe', find: 'web page' },
   { slug: 'pdf-to-epub', name: 'PDF to EPUB', desc: 'An e-book that reflows on any reader.', cat: 'from', icon: 'BookOpenText', find: 'ebook kindle kobo' },
 
-  { slug: 'image-to-pdf', name: 'Image to PDF', desc: 'Put photos or scans into one PDF.', cat: 'to', icon: 'ImagePlus', find: 'jpg png photo scan camera heic', takes: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'] },
+  { slug: 'image-to-pdf', name: 'Image to PDF', desc: 'Put photos or scans into one PDF.', cat: 'to', icon: 'ImagePlus', find: 'jpg png photo scan camera', takes: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'] },
   { slug: 'docx-to-pdf', name: 'Word to PDF', desc: 'Convert .docx documents with selectable text.', cat: 'to', icon: 'FileText', find: 'doc microsoft', takes: ['docx'] },
   { slug: 'excel-to-pdf', name: 'Excel to PDF', desc: 'Every sheet as a neat printed table.', cat: 'to', icon: 'Sheet', find: 'xls xlsx spreadsheet', takes: ['xlsx', 'xls', 'ods'] },
   { slug: 'pptx-to-pdf', name: 'PowerPoint to PDF', desc: 'One page per slide, with text and pictures in place.', cat: 'to', icon: 'Presentation', find: 'ppt slides', takes: ['pptx'] },

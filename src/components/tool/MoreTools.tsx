@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { UserError, baseName, loadPdf, pdfBlob, safeName } from '@/lib/engine/core';
+import { UserError, baseName, pdfBlob, safeName } from '@/lib/engine/basics';
 import type { Chapter } from '@/lib/engine/pages';
 import type { FormField } from '@/lib/engine/form';
 import type { Result } from '@/lib/specs';
@@ -25,6 +25,7 @@ export function ChaptersTool({ slug }: { slug: string }) {
   if (job.result) return <Results result={job.result} slug={slug} onBack={reset} onReset={startOver} />;
   const go = () => job.run(async (p) => {
     const { assemble } = await import('@/lib/engine/pages');
+    const { loadPdf } = await import('@/lib/engine/core');
     const doc = await loadPdf(file), use = list!.filter((_, i) => !off.has(i));
     if (!use.length) throw new UserError('Tick at least one chapter.');
     const outputs = [];

@@ -4,16 +4,20 @@ import { CATEGORIES, TOOLS, toolBySlug, toolPath } from '@/lib/tools';
 import { ToolIcon } from '@/components/shell/ToolIcon';
 import { DRAWN, Glyph } from '@/components/home/Glyph';
 import { Start } from '@/components/home/Start';
+import { JsonLd } from '@/components/shell/JsonLd';
+import { MAKER, SITE_URL } from '@/lib/site';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default function Home() {
   return (
     <>
+      <JsonLd data={{ '@type': 'WebSite', '@id': `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: 'PDFKit', alternateName: new URL(SITE_URL).host, inLanguage: 'en', creator: MAKER }} />
       <section className="grid items-center gap-8 pb-14 pt-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pt-16">
         <div>
-          <h1 className="text-[clamp(2.4rem,5.2vw,4rem)] leading-[1.02] tracking-[-.035em]">Put your PDF on the desk. Pick up any tool.</h1>
-          <p className="mt-5 max-w-[46ch] text-lg text-soft">{TOOLS.length} free tools that work inside your browser. There’s no account and no daily limit, and your files stay on your device. Only the Ask AI tools send anything out, and they tell you first.</p>
+          <h1 className="text-[clamp(2.4rem,5.2vw,4rem)] leading-[1.02] tracking-[-.035em]">Free PDF tools that run on your device</h1>
+          <p className="mt-4 text-xl font-semibold">Put your PDF on the desk. Pick up any tool.</p>
+          <p className="mt-3 max-w-[46ch] text-lg text-soft">Merge, split, compress, edit, sign and convert with {TOOLS.length} tools that work inside your browser. There’s no account, and your files stay on your device. Only the Ask AI tools send a document’s text out, and they tell you first. <Link href="/privacy" className="underline">How your files are handled</Link></p>
         </div>
         <Start />
       </section>

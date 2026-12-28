@@ -1,3 +1,4 @@
+import { COPY } from '../src/lib/copy';
 import { CATEGORIES, TOOLS, toolPath } from '../src/lib/tools';
 import { expect, fx, open, test } from './helpers';
 
@@ -6,11 +7,23 @@ for (const c of CATEGORIES)
     test.setTimeout(150_000);
     for (const t of TOOLS.filter((x) => x.cat === c.id)) {
       const r = await page.goto(toolPath(t), { waitUntil: 'domcontentloaded' }); expect(r!.status(), t.slug).toBe(200);
-      await expect(page.locator('h1'), t.slug).toHaveText(t.name); expect(await page.title(), t.slug).toContain(t.name);
+      await expect(page.locator('h1'), t.slug).toHaveText(COPY[t.slug].h1); expect(await page.title(), t.slug).toBe(`${COPY[t.slug].title} | PDFKit`);
       await expect(page.locator('main [aria-busy]'), t.slug).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), t.slug).toBeLessThanOrEqual(0);
     }
   });
+test('search engines get a sitemap of every page, each with its own title, description and valid data', async ({ request }) => {
+  const map = await (await request.get('/sitemap.xml')).text(), paths = [...map.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  expect(new Set(paths)).toEqual(new Set(['/', '/about', '/privacy', ...TOOLS.map(toolPath)])); expect(await (await request.get('/robots.txt')).text()).toContain('/sitemap.xml');
+  const seen = new Set<string>(), pick = (html: string, re: RegExp) => html.match(re)?.[1] ?? '';
+  for (const p of paths) {
+    const r = await request.get(p), html = await r.text(); expect(r.status(), p).toBe(200); expect(html, p).not.toMatch(/<meta name="robots"[^>]*noindex/);
+    expect(new URL(pick(html, /<link rel="canonical" href="(.*?)"/)).pathname, p).toBe(p); expect(pick(html, /property="og:image" content="(.*?)"/), p).toContain('/og.png');
+    expect(new URL(pick(html, /property="og:url" content="(.*?)"/)).pathname, p).toBe(p);
+    for (const text of [pick(html, /<title>(.*?)<\/title>/), pick(html, /name="description" content="(.*?)"/)]) { expect(text.length, p).toBeGreaterThan(20); expect(seen, `${p}: ${text}`).not.toContain(text); seen.add(text); }
+    if (p !== '/privacy') expect(JSON.parse(pick(html, /<script type="application\/ld\+json">(.*?)<\/script>/))['@context'], p).toBe('https://schema.org');
+  }
+});
 test('home: drop a file, pick a tool, the file goes along', async ({ page }) => {
   await page.goto('/'); await page.getByTestId('file').setInputFiles(fx('report.pdf'));
   await page.getByTestId('chosen').getByRole('button', { name: 'Compress PDF' }).click();
@@ -29,7 +42,7 @@ test('locked file offers Unlock and carries the file over', async ({ page }) => 
 test('damaged file offers Repair', async ({ page }) => { await open(page, 'compress', 'corrupt.pdf'); await page.getByRole('button', { name: 'Compress PDF' }).click(); await expect(page.getByRole('button', { name: 'Repair PDF' })).toBeVisible(); });
 test('all tools work on a phone screen without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const p of ['/', '/tools/edit', '/tools/organize', '/tools/watermark', '/about']) {
+  for (const p of ['/', '/tools/edit', '/tools/organize', '/tools/watermark', '/about', '/privacy']) {
     await page.goto(p); if (p.includes('tools')) { await page.getByTestId('file').first().setInputFiles(fx('report.pdf')); await page.waitForTimeout(500); }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), p).toBeLessThanOrEqual(0);
   }

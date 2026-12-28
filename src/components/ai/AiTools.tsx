@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Download, Plus, Trash2 } from 'lucide-react';
-import { UserError, baseName, pdfBlob } from '@/lib/engine/core';
+import { UserError, baseName, pdfBlob } from '@/lib/engine/basics';
 import { ask, cutNote, textOf } from '@/lib/ai-client';
 import { FileDrop } from '@/components/tool/FileDrop';
 import { CopyButton, FileBar, Problem, Working, download, useFiles, useJob } from '@/components/tool/common';

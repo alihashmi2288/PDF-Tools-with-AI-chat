@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { canvasBlob } from '@/lib/engine/core';
+import { canvasBlob } from '@/lib/engine/basics';
 import { holdTouch } from './common';
 
 const HANDS = ['"Segoe Script", "Bradley Hand", "Snell Roundhand", cursive', '"Brush Script MT", "Apple Chancery", cursive', 'Georgia, "Times New Roman", serif'];

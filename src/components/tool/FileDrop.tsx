@@ -23,11 +23,14 @@ export function FileDrop({ exts, multiple, onFiles, label, kinds: named, compact
     if (use.length) onFiles(multiple ? use : use.slice(0, 1));
   };
   const pdf = exts.includes('pdf');
-  // Fetch the PDF engine while the person is choosing, so the file opens at once.
+  // Fetch the PDF engine as soon as the person does anything, so the file opens at once without slowing the page's own start.
   useEffect(() => {
     if (!pdf || compact) return;
-    const t = setTimeout(() => { import('@/lib/engine/pdfjs').then((m) => m.getPdfjs()).catch(() => {}); fetch('/vendor/pdfjs/pdf.worker.min.mjs').catch(() => {}); }, 600);
-    return () => clearTimeout(t);
+    const on = ['pointermove', 'pointerdown', 'keydown', 'dragenter'] as const;
+    const stop = () => on.forEach((e) => window.removeEventListener(e, start));
+    const start = () => { stop(); import('@/lib/engine/pdfjs').then((m) => m.getPdfjs()).catch(() => {}); import('@/lib/engine/core').catch(() => {}); fetch('/vendor/pdfjs/pdf.worker.min.mjs').catch(() => {}); };
+    on.forEach((e) => window.addEventListener(e, start, { passive: true }));
+    return stop;
   }, [pdf, compact]);
   const addRef = useRef(add);
   useEffect(() => { addRef.current = add; });

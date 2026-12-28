@@ -12,12 +12,13 @@ export function Header() {
   const path = usePathname();
   const menu = useRef<HTMLDialogElement>(null), find = useRef<HTMLDialogElement>(null);
   const { resolvedTheme, setTheme } = useTheme();
-  const [ready, setReady] = useState(false), [mac, setMac] = useState(false);
+  const [ready, setReady] = useState(false), [mac, setMac] = useState(false), [finding, setFinding] = useState(false);
+  const openFind = () => { setFinding(true); if (!find.current?.open) find.current?.showModal(); };
   useEffect(() => { setReady(true); setMac(/Mac|iPhone|iPad/.test(navigator.platform)); }, []);
   useEffect(() => { menu.current?.close(); find.current?.close(); }, [path]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); menu.current?.close(); if (!find.current?.open) find.current?.showModal(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); menu.current?.close(); openFind(); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -36,7 +37,7 @@ export function Header() {
           ))}
         </nav>
         <div className="flex-1" />
-        <button className="btn btn-sm font-medium text-soft" onClick={() => find.current?.showModal()}>
+        <button className="btn btn-sm font-medium text-soft" onClick={openFind}>
           <Search /><span className="hidden sm:inline">Find a tool</span><span className="sr-only sm:hidden">Find a tool</span>
           <kbd className="hidden font-sans text-sm sm:inline">{ready ? (mac ? '⌘K' : 'Ctrl K') : ''}</kbd>
         </button>
@@ -60,17 +61,18 @@ export function Header() {
         </nav>
       </dialog>
 
-      <dialog ref={find} onClick={outside} aria-label="Find a tool" className="m-0 mx-auto mt-[10dvh] w-[min(38rem,calc(100vw-1.5rem))] max-w-none overflow-hidden rounded-lg border border-line bg-sheet text-ink backdrop:bg-black/50">
-        <Finder close={() => find.current?.close()} />
+      <dialog ref={find} onClick={outside} onClose={() => setFinding(false)} aria-label="Find a tool" className="m-0 mx-auto mt-[10dvh] w-[min(38rem,calc(100vw-1.5rem))] max-w-none overflow-hidden rounded-lg border border-line bg-sheet text-ink backdrop:bg-black/50">
+        <Finder on={finding} close={() => find.current?.close()} />
       </dialog>
     </header>
   );
 }
 
-function Finder({ close }: { close: () => void }) {
+/** The list is only drawn while open, so every tool's description isn't repeated in every page. */
+function Finder({ on, close }: { on: boolean; close: () => void }) {
   const [q, setQ] = useState(''), [at, setAt] = useState(0);
   const router = useRouter(), list = useRef<HTMLUListElement>(null);
-  const found = searchTools(q);
+  const found = on ? searchTools(q) : [];
   const go = (i: number) => { const t = found[i]; if (t) { setQ(''); setAt(0); close(); router.push(toolPath(t)); } };
   const move = (i: number) => { setAt(i); list.current?.children[i]?.scrollIntoView({ block: 'nearest' }); };
   return (
@@ -92,7 +94,7 @@ function Finder({ close }: { close: () => void }) {
             <span><span className="font-semibold">{t.name}</span><span className="block text-sm text-soft">{t.desc}</span></span>
           </li>
         ))}
-        {!found.length && <li className="px-3 py-6 text-soft">No tool matches “{q}”. Try a simpler word, like “sign” or “smaller”.</li>}
+        {on && !found.length && <li className="px-3 py-6 text-soft">No tool matches “{q}”. Try a simpler word, like “sign” or “smaller”.</li>}
       </ul>
     </>
   );

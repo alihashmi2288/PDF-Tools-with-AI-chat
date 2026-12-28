@@ -1,4 +1,4 @@
-import { Output, Progress, UserError, baseName, formatSize, loadPdf, parseRanges, pdfBlob, safeName } from './engine/core';
+import { Output, Progress, UserError, baseName, formatSize, parseRanges, pdfBlob, safeName } from './engine/basics';
 
 /** Tools that follow the same shape: choose files, set a few options, run. */
 export type Opts = Record<string, any>;
@@ -30,6 +30,7 @@ export interface Spec {
 
 const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`;
 const pdf = (f: File, suffix: string, bytes: Uint8Array): Output => ({ name: `${baseName(f.name)}${suffix}.pdf`, blob: pdfBlob(bytes) });
+const loadPdf = async (f: File) => (await import('./engine/core')).loadPdf(f);
 const P = () => import('./engine/pages');
 const X = () => import('./engine/export');
 const I = () => import('./engine/import');

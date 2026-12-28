@@ -4,18 +4,19 @@ import './globals.css';
 import { Providers } from '@/components/shell/Providers';
 import { Header } from '@/components/shell/Header';
 import { Footer } from '@/components/shell/Footer';
-import { SITE_URL } from '@/lib/site';
+import { SITE_URL, share } from '@/lib/site';
 
 const grotesk = Schibsted_Grotesk({ variable: '--font-grotesk', subsets: ['latin', 'latin-ext'] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: 'PDFKit: free PDF tools that run on your device', template: '%s | PDFKit' },
+  title: { default: 'Free PDF tools online, no upload | PDFKit', template: '%s | PDFKit' },
   description: 'Merge, split, compress, edit, sign, redact and convert PDFs in your browser. No account, no daily limit, and your files aren’t uploaded.',
   applicationName: 'PDFKit',
   manifest: '/manifest.webmanifest',
   verification: { google: 'tCIeuPq-m4P1uW829mSGEXUHfG6Ki3EJCI2-u3-xO40' }, // Google Search Console; removing it un-verifies the site
-  openGraph: { type: 'website', siteName: 'PDFKit', images: ['/icon-512.png'] },
+  openGraph: share('/'),
+  twitter: { card: 'summary_large_image' },
   icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' }], shortcut: '/icon.svg', apple: '/apple-touch-icon.png' },
 };
 export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: light)', color: '#eef0f3' }, { media: '(prefers-color-scheme: dark)', color: '#15171b' }] };
