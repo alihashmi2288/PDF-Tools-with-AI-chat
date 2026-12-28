@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   description: 'Merge, split, compress, edit, sign, redact and convert PDFs in your browser. No account, no daily limit, and your files aren’t uploaded.',
   applicationName: 'PDFKit',
   manifest: '/manifest.webmanifest',
+  verification: { google: 'tCIeuPq-m4P1uW829mSGEXUHfG6Ki3EJCI2-u3-xO40' }, // Google Search Console; removing it un-verifies the site
   openGraph: { type: 'website', siteName: 'PDFKit', images: ['/icon-512.png'] },
   icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' }], shortcut: '/icon.svg', apple: '/apple-touch-icon.png' },
 };
