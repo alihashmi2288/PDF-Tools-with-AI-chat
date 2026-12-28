@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test as base, type Page } from '@playwright/test';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 export const fx = (n: string) => path.join(__dirname, 'fixtures', n);
 
@@ -56,4 +56,8 @@ export async function items(b: Uint8Array) {
   return out;
 }
 export const texts = async (b: Uint8Array) => (await items(b)).map((p) => p.map((t) => t.str).join(' '));
-
+/** Every object in the file, including ones no page shows, with PDF's hex-written text made readable. */
+export async function insides(b: Uint8Array) {
+  const all = (await PDFDocument.load(b)).context.enumerateIndirectObjects().map(([, o]) => { let s = o.toString(); if (o instanceof PDFRawStream) try { s += Buffer.from(decodePDFRawStream(o).decode()).toString('latin1'); } catch { /* a picture */ } return s; });
+  return all.join('\n').replace(/<([0-9A-Fa-f\s]+)>/g, (_, h: string) => Buffer.from(h.replace(/\s/g, ''), 'hex').toString('latin1').replace(/\0/g, ''));
+}

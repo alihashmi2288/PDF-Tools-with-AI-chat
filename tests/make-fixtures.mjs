@@ -77,6 +77,14 @@ out('second.pdf', await (await textPdf(2, 'Appendix')).save());
   const r = f.createRadioGroup('size'); r.addOptionToPage('S', p, { x: 50, y: 560, width: 14, height: 14 }); r.addOptionToPage('L', p, { x: 80, y: 560, width: 14, height: 14 });
   out('form.pdf', await d.save());
 }
+{ // page 1 links to page 2 and shares a form with it: copying page 1 alone must not bring page 2 along
+  const d = await textPdf(3, 'Linked'), f = d.getForm(), [one, two] = d.getPages();
+  two.drawText('HIDDEN words', { x: 60, y: 400, size: 14 });
+  one.node.set(PDFName.of('Annots'), d.context.obj([d.context.register(d.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [60, 750, 300, 790], Border: [0, 0, 0], Dest: [two.ref, 'Fit'] }))]));
+  f.createTextField('person.name').addToPage(one, { x: 60, y: 300, width: 200, height: 24 });
+  const id = f.createTextField('person.id'); id.setText('HIDDEN answer'); id.addToPage(two, { x: 60, y: 300, width: 200, height: 24 });
+  out('linked.pdf', await d.save());
+}
 out('locked.pdf', Buffer.from(await encryptPDF(new Uint8Array(await (await textPdf(1, 'Secret')).save({ useObjectStreams: false })), 'letmein', { ownerPassword: 'owner', algorithm: 'AES-256' })));
 out('corrupt.pdf', Buffer.from('%PDF-1.7\nthis is not really a pdf'));
 out('big.pdf', await (await textPdf(120, 'Long')).save());

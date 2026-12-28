@@ -1,7 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { PDFDocument } from 'pdf-lib';
-import { convert, expect, fx, items, open, pages, run, save, spot, test, texts } from './helpers';
+import { convert, expect, fx, insides, items, open, pages, run, save, spot, test, texts } from './helpers';
 
 const zipText = async (b: Uint8Array, re: RegExp) => { const z = await JSZip.loadAsync(b); return (await Promise.all(Object.keys(z.files).filter((f) => re.test(f)).map((f) => z.file(f)!.async('string')))).join('\n'); };
 
@@ -238,6 +239,18 @@ test.describe('secure', () => {
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.12, { steps: 4 }); await page.mouse.up();
     await expect(page.getByText('1 marked')).toBeVisible(); await run(page, 'Redact PDF');
     const t = await texts((await save(page)).bytes); expect(t).toHaveLength(6); expect(t[0]).toBe(''); expect(t[1]).toContain('Report page 2');
+  });
+  test('a redacted or removed page can’t travel along behind a link or a form', async ({ page }) => {
+    expect(await insides(await readFile(fx('linked.pdf')))).toMatch(/HIDDEN words[^]*HIDDEN answer|HIDDEN answer[^]*HIDDEN words/);
+    await open(page, 'redact', 'linked.pdf'); await expect(page.locator('[data-page="1"] canvas')).toBeVisible();
+    const { b, x, y } = await spot(page, 0.05, 0.4, 1);
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.9, b.y + b.height * 0.7, { steps: 4 }); await page.mouse.up();
+    await expect(page.getByText('1 marked')).toBeVisible(); await run(page, 'Redact PDF');
+    const redacted = await save(page), t = await texts(redacted.bytes);
+    expect(await insides(redacted.bytes)).not.toContain('HIDDEN'); expect(t[0]).toContain('Linked page 1'); expect(t[1]).toBe(''); expect(t[2]).toContain('Linked page 3');
+    await open(page, 'delete-pages', 'linked.pdf'); await expect(page.getByTestId('page')).toHaveCount(3);
+    await page.getByPlaceholder('1-3, 7').fill('2'); await run(page, 'Delete pages');
+    const kept = await save(page); expect(await insides(kept.bytes)).not.toContain('HIDDEN'); expect(await pages(kept.bytes)).toBe(2);
   });
   test('flatten and PDF/A', async ({ page }) => {
     const f = await PDFDocument.load((await convert(page, 'flatten-pdf', ['form.pdf'], 'Flatten PDF')).bytes); expect(f.getForm().getFields()).toHaveLength(0);

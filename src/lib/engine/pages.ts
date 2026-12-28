@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFPage, degrees } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFPageLeaf, PDFRef, PDFPage, PDFStream, degrees } from 'pdf-lib';
 import {
   Family, Progress, UserError, baseName, breathe, canvasBlob, centredOrigin, embedAnyImage, inVisualSpace,
   loadPdf, prepareText, visualGeometry, visualRectToUser,
@@ -29,6 +29,7 @@ export async function assemble(sources: PDFDocument[], picks: PagePick[]): Promi
     if (p.rotate) page.setRotation(degrees((((page.getRotation().angle + p.rotate) % 360) + 360) % 360));
   }
   if (sources.length === 1) copyInfo(sources[0], out);
+  dropStrays(out);
   return out.save();
 }
 
@@ -243,6 +244,7 @@ export async function mapRaster(
     await breathe();
   }
   await pdf.destroy();
+  if (kept.length) dropStrays(out);
   return out;
 }
 
@@ -399,6 +401,34 @@ export function dropUnreachable(doc: PDFDocument) {
     else if (o?.dict instanceof PDFDict) stack.push(...o.dict.values());
   }
   for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref.tag)) ctx.delete(ref);
+}
+
+/**
+ * Copying a page also copies everything it points to: a link brings along the page it leads to, and a form field
+ * brings its relatives from other pages. This deletes whatever isn't part of the pages kept, so content someone
+ * removed or redacted can't stay hidden in the file.
+ */
+function dropStrays(doc: PDFDocument) {
+  const N = PDFName.of, ctx = doc.context, pages = doc.getPages();
+  const dict = (o: unknown) => { const d = o instanceof PDFRef ? ctx.lookup(o) : o; return d instanceof PDFDict ? d : undefined; };
+  // Kept: the page tree, each page's own annotations, and the form fields those belong to.
+  const kept = new Set<PDFDict>(), refs = new Set(pages.map((p) => p.ref.tag));
+  const up = (d?: PDFDict) => { for (; d && !kept.has(d); d = dict(d.get(N('Parent')))) kept.add(d); };
+  for (const p of pages) {
+    for (let d: unknown = p.node.get(N('Parent')); d; d = dict(d)?.get(N('Parent'))) if (d instanceof PDFRef) { if (refs.has(d.tag)) break; refs.add(d.tag); }
+    p.node.Annots()?.asArray().forEach((a) => up(dict(a)));
+  }
+  for (const d of kept) {
+    const kids = d.lookup(N('Kids'));
+    if (kids instanceof PDFArray) d.set(N('Kids'), ctx.obj(kids.asArray().filter((k) => { const c = dict(k); return c && kept.has(c); })));
+  }
+  const stray = (d: PDFDict) => {
+    const type = d.lookup(N('Type')), body = d.lookup(N('Contents'));
+    return d instanceof PDFPageLeaf || ['Page', 'Pages', 'StructElem', 'StructTreeRoot'].some((t) => type === N(t)) || body instanceof PDFStream || body instanceof PDFArray
+      || d.has(N('Pg')) || d.has(N('FT')) || (d.has(N('Rect')) && d.has(N('Subtype'))) || (d.has(N('T')) && d.has(N('Kids')));
+  };
+  for (const [ref, o] of ctx.enumerateIndirectObjects()) if (o instanceof PDFDict && !refs.has(ref.tag) && !kept.has(o) && stray(o)) ctx.delete(ref);
+  dropUnreachable(doc);
 }
 
 // ---- bookmarks ---------------------------------------------------------------
