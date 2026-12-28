@@ -18,7 +18,7 @@ Open http://localhost:3000.
 | Name | Needed for |
 |---|---|
 | `GEMINI_API_KEY` | Ask AI tools. Keep it server-side: never give it a `NEXT_PUBLIC_` prefix, which would publish the key to every visitor. |
-| `GEMINI_MODEL` | Optional. Defaults to `gemini-2.5-flash`. |
+| `GEMINI_MODEL` | Optional. Tried first; if Google has retired it, the app falls back to `gemini-3.5-flash-lite`, then `gemini-flash-latest`. |
 | `NEXT_PUBLIC_SITE_URL` | The public address, for canonical links and the sitemap. |
 
 ## How it's put together
