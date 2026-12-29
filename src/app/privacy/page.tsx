@@ -30,6 +30,7 @@ export default function PrivacyPage() {
       <H>What is stored</H>
       <ul className="grid list-disc gap-2 pl-6">
         <li>Your browser keeps your light or dark setting, the site’s own files so tools open faster and can work without a connection, and any OCR language data. Clearing this site’s data in your browser removes them.</li>
+        <li>If you save a list of words in <Link href="/tools/redact" className="underline">Redact PDF</Link>, your browser keeps it until you delete it. It isn’t sent anywhere, but other people who use the same browser can see it.</li>
         <li>Your documents are never kept in that storage. They’re gone when you close the page.</li>
         <li>There are no accounts, no adverts and no analytics scripts.</li>
       </ul>

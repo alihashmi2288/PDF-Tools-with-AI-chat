@@ -7,6 +7,7 @@ import type { Left, Mark, Ready } from '@/lib/engine/redact';
 import { useApp } from '@/components/shell/Providers';
 import { Opening, PageView, holdTouch, usePdf, useWidth } from './common';
 import { clamp, follow } from './drag';
+import { SavedLists } from './SavedLists';
 
 export interface Options { color: string; searchable: boolean; lang: string }
 /** One file being redacted. */
@@ -22,8 +23,8 @@ export function removedList(r: Ready): string[] {
 
 export const goTo = (page: number, y: number) => { const el = document.querySelector<HTMLElement>(`[data-page="${page}"]`); if (el) { const r = el.getBoundingClientRect(); window.scrollBy({ top: r.top + r.height * y - innerHeight * 0.4, behavior: 'smooth' }); } };
 
-export function RedactEditor({ doc, setMarks, options, setOptions, left, disabled, children, finish }: {
-  doc: Doc; setMarks: (m: Mark[]) => void; options: Options; setOptions: (o: Options) => void; left?: Left[]; disabled?: boolean; children: React.ReactNode; finish: () => void;
+export function RedactEditor({ doc, setMarks, options, setOptions, left, disabled, children, finish, finishName = 'Redact' }: {
+  doc: Doc; setMarks: (m: Mark[]) => void; options: Options; setOptions: (o: Options) => void; left?: Left[]; disabled?: boolean; children: React.ReactNode; finish: () => void; finishName?: string;
 }) {
   const { toast, send } = useApp();
   const { ready, letters, marks, file } = doc;
@@ -77,7 +78,7 @@ export function RedactEditor({ doc, setMarks, options, setOptions, left, disable
         ))}
         {pdf && <div className="sheet lift sticky bottom-3 z-20 hidden items-center gap-3 p-2 [@media(pointer:coarse)]:flex">
           <div className="seg flex-1" role="group" aria-label="What touching a page does">{([[false, 'Mark'], [true, 'Scroll']] as const).map(([v, name]) => <label key={name}><input type="radio" name="touch" checked={roam === v} onChange={() => setRoam(v)} /><span>{name}</span></label>)}</div>
-          <button className="btn btn-main" disabled={disabled || !letters || !marks.length} onClick={() => { window.scrollTo({ top: 0 }); finish(); }}>Redact {marks.length || ''}</button>
+          <button className="btn btn-main" disabled={disabled || !letters || !marks.length} onClick={() => { window.scrollTo({ top: 0 }); finish(); }}>{finishName} {marks.length || ''}</button>
         </div>}
       </div>
       <div className="sheet grid content-start gap-5 self-start p-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
@@ -93,6 +94,7 @@ export function RedactEditor({ doc, setMarks, options, setOptions, left, disable
           <button className="btn btn-sm" onClick={() => find(names.map(([pattern]) => ({ pattern })), 'Private details')}>All of these</button>
           {names.map(([id, name]) => <button key={id} className="btn btn-sm" onClick={() => find([{ pattern: id }], name)}>{name}</button>)}
         </fieldset>
+        <SavedLists busy={busy} onUse={(l) => find([...l.words.map((word) => ({ word })), ...l.patterns.map((pattern) => ({ pattern }))], l.name)} />
         <div className="flex items-center gap-3"><span className="font-semibold">Fill</span>{[['#000000', 'Black'], ['#ffffff', 'White']].map(([c, name]) => <label key={c} className="flex items-center gap-2"><input type="radio" name="fill" checked={options.color === c} onChange={() => setOptions({ ...options, color: c })} />{name}</label>)}</div>
         <div className="grid gap-2">
           <label className="flex items-start gap-3"><input type="checkbox" className="mt-0.5" checked={options.searchable} onChange={(e) => setOptions({ ...options, searchable: e.target.checked })} /><span>Make the text searchable<span className="block text-[.9375rem] text-soft">Reads the finished pages with OCR. Slower, and the first time it downloads language data.</span></span></label>

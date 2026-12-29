@@ -101,7 +101,7 @@ function Preview({ output }: { output: Output }) {
 }
 
 const NEXT = ['compress', 'merge', 'edit', 'sign', 'page-numbers', 'protect', 'organize', 'pdf-to-docx', 'redact', 'ocr'];
-export function Results({ result, slug, onBack, onReset }: { result: Result; slug: string; onBack?: () => void; onReset: () => void }) {
+export function Results({ result, slug, onBack, onReset, children }: { result: Result; slug: string; onBack?: () => void; onReset: () => void; children?: React.ReactNode }) {
   const { send } = useApp();
   const { outputs, message, warn, text } = result;
   const [all, setAll] = useState(false);
@@ -120,6 +120,7 @@ export function Results({ result, slug, onBack, onReset }: { result: Result; slu
           {onBack && <button className="btn min-h-12" onClick={onBack}>Change options</button>}
           <button className="btn btn-quiet min-h-12" onClick={onReset}>Start over</button>
         </div>
+        {children}
         <ul className="divide-y divide-line border-y border-line">
           {outputs.slice(0, 200).map((o, i) => (
             <li key={i} className="flex items-center gap-3 py-2">

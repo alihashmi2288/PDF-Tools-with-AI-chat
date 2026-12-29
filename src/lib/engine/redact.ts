@@ -8,8 +8,8 @@ import { PATTERNS } from './patterns';
 import { openPdf, renderPage } from './pdfjs';
 
 export type { Box } from './letters';
-/** An area to black out. `kind` says what it is, in words a report can show; `word` is the exact search that found it. */
-export interface Mark extends Box { kind: string; word?: string }
+/** An area to black out. `kind` says what it is, in words a report can show; `word` is the exact search that found it, and `also` the searches of smaller marks it took over. */
+export interface Mark extends Box { kind: string; word?: string; also?: string[] }
 export const BY_HAND = 'Marked by hand', BY_WORD = 'Word or phrase', COVERED = 'Already covered in the original';
 
 const N = PDFName.of;
@@ -115,10 +115,17 @@ export function findMarks(pages: PageLetters[], what: { word: string } | { patte
     .flatMap((h) => boxesFor(pages[h.page], h).map((b) => ({ ...b, kind: p ? p.one : BY_WORD, word: p ? undefined : word })));
 }
 
-/** Adds marks, leaving out any that existing ones already cover. */
+/** Adds marks. One that's already covered is left out, and one that covers smaller marks takes their place, so each spot counts once. */
 export function addMarks(old: Mark[], more: Mark[]): Mark[] {
-  const out = [...old], e = 0.002;
-  for (const m of more) if (!out.some((o) => o.page === m.page && o.x <= m.x + e && o.y <= m.y + e && o.x + o.w >= m.x + m.w - e && o.y + o.h >= m.y + m.h - e)) out.push(m);
+  let out = [...old];
+  const e = 0.002, covers = (a: Box, b: Box) => a.page === b.page && a.x <= b.x + e && a.y <= b.y + e && a.x + a.w >= b.x + b.w - e && a.y + a.h >= b.y + b.h - e;
+  for (const m of more) {
+    if (out.some((o) => covers(o, m))) continue;
+    // Their words are still looked for in the finished file.
+    const inside = out.filter((o) => covers(m, o)), also = inside.flatMap((o) => [...(o.word ? [o.word] : []), ...(o.also ?? [])]);
+    if (inside.length) out = out.filter((o) => !inside.includes(o));
+    out.push(also.length ? { ...m, also } : m);
+  }
   return out;
 }
 
@@ -128,7 +135,7 @@ export function termsOf(pages: PageLetters[], marks: Mark[]): Term[] {
   const words = new Map<string, string>();
   // A colon or bracket caught at the edge of a mark isn't part of the word.
   const add = (raw: string) => { const t = raw.replace(/^[^\p{L}\p{N}@+]+|[^\p{L}\p{N}]+$/gu, ''), plain = fold(t).replace(/[^\p{L}\p{N}]/gu, ''); if (plain.length >= 3 && !words.has(plain)) words.set(plain, t); };
-  marks.forEach((m) => m.word && add(m.word));
+  marks.forEach((m) => [m.word, ...(m.also ?? [])].forEach((w) => w && add(w)));
   pages.forEach((p, i) => {
     const boxes = marks.filter((m) => m.page === i && !m.word);
     if (!boxes.length) return;
