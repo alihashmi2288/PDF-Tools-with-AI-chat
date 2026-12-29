@@ -344,19 +344,12 @@ export async function readInfo(src: Src): Promise<Info> {
   const g = (f: () => string | undefined) => { try { return f() ?? ''; } catch { return ''; } };
   return { title: g(() => d.getTitle()), author: g(() => d.getAuthor()), subject: g(() => d.getSubject()), keywords: g(() => d.getKeywords()), creator: g(() => d.getCreator()), producer: g(() => d.getProducer()) };
 }
-export async function writeInfo(src: Src, i: Info | null) {
+export async function writeInfo(src: Src, i: Info) {
   const d = await loadPdf(src);
   d.catalog.delete(PDFName.of('Metadata')); // the XMP copy would contradict or leak the values
-  if (!i) {
-    (d.context.trailerInfo as any).Info = undefined;
-    const page = PDFName.of('PieceInfo');
-    d.catalog.delete(page);
-    d.getPages().forEach((p) => { p.node.delete(page); p.node.delete(PDFName.of('Metadata')); });
-  } else {
-    d.setTitle(i.title); d.setAuthor(i.author); d.setSubject(i.subject);
-    d.setKeywords(i.keywords.split(',').map((k) => k.trim()).filter(Boolean));
-    d.setCreator(i.creator); d.setProducer(i.producer); d.setModificationDate(new Date());
-  }
+  d.setTitle(i.title); d.setAuthor(i.author); d.setSubject(i.subject);
+  d.setKeywords(i.keywords.split(',').map((k) => k.trim()).filter(Boolean));
+  d.setCreator(i.creator); d.setProducer(i.producer); d.setModificationDate(new Date());
   dropUnreachable(d);
   return d.save();
 }

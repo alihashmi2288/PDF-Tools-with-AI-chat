@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { Download, Plus, Trash2 } from 'lucide-react';
-import { UserError, baseName, pdfBlob } from '@/lib/engine/basics';
+import { UserError, baseName, pdfBlob, type Progress } from '@/lib/engine/basics';
+import { HEAD, MOST, cents, manySheets, oneSheet, sums, type Invoice, type Line } from '@/lib/engine/invoices';
 import { ask, cutNote, textOf } from '@/lib/ai-client';
 import { FileDrop } from '@/components/tool/FileDrop';
 import { CopyButton, FileBar, Problem, Working, download, useFiles, useJob } from '@/components/tool/common';
@@ -114,43 +115,77 @@ export function Contract() {
 }
 
 // ---------------------------------------------------------------- invoice
-interface Line { description: string; quantity: number; unitPrice: number; total: number }
-interface Invoice { vendor: string; vendorTaxId: string; customer: string; number: string; date: string; due: string; currency: string; items: Line[]; subtotal: number; tax: number; discount: number; shipping: number; total: number }
-const HEAD: [keyof Invoice, string][] = [['vendor', 'Supplier'], ['vendorTaxId', 'Tax number'], ['customer', 'Billed to'], ['number', 'Invoice number'], ['date', 'Date'], ['due', 'Due'], ['currency', 'Currency']];
-const cents = (n: number) => Math.round(n * 100) / 100;
-
-export function Invoices() {
-  const [files, setFiles] = useFiles(), file = files[0];
-  const [inv, setInv] = useState<Invoice | null>(null);
-  const job = useJob<true>();
-  const startOver = () => { job.reset(); setInv(null); setFiles([]); };
-  const go = () => job.run(async (p) => { const { text } = await textOf(file, 390_000, p); p(0.4, 'Reading the invoice'); setInv(await ask<Invoice>('/api/ai/extract-invoice', { text })); return true; });
-  if (!file) return <FileDrop exts={['pdf']} onFiles={setFiles}><Notice /></FileDrop>;
-  if (!inv) return <div className="max-w-xl"><FileBar file={file} onReset={startOver} /><div className="grid gap-4"><Problem error={job.error} files={files} />{job.busy ? <Working at={job.at} label={job.label} onCancel={job.reset} /> : <button className="btn btn-main min-h-12 justify-self-start" onClick={go}>Read this invoice</button>}</div></div>;
-  const sum = cents(inv.items.reduce((s, i) => s + i.total, 0)), expect = cents(sum + inv.tax + inv.shipping - inv.discount);
-  const off = inv.items.length > 0 && Math.abs(expect - inv.total) > 0.02;
+/** One invoice's details, every one of them open to correction. */
+function InvoiceForm({ inv, setInv }: { inv: Invoice; setInv: (v: Invoice) => void }) {
+  const { sum, expect, off } = sums(inv);
   const setItem = (i: number, p: Partial<Line>) => setInv({ ...inv, items: inv.items.map((x, k) => { if (k !== i) return x; const n = { ...x, ...p }; return 'total' in p ? n : 'description' in p ? n : { ...n, total: cents(n.quantity * n.unitPrice) }; }) });
-  const save = async (type: 'xlsx' | 'csv') => {
-    const X = await import('xlsx');
-    const rows: (string | number)[][] = [...HEAD.map(([k, l]) => [l, inv[k] as string]), [], ['Description', 'Quantity', 'Unit price', 'Total'], ...inv.items.map((i) => [i.description, i.quantity, i.unitPrice, i.total]), [], ['Subtotal', '', '', sum], ['Discount', '', '', -inv.discount], ['Shipping', '', '', inv.shipping], ['Tax', '', '', inv.tax], ['Total', '', '', inv.total]];
-    const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 44 }, { wch: 22 }, { wch: 14 }, { wch: 14 }];
-    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Invoice');
-    const data = X.write(wb, { type: 'array', bookType: type });
-    download({ name: `${baseName(file.name)}.${type}`, blob: new Blob(type === 'csv' ? ['\ufeff', data] : [data]) });
-  };
   const amount = (v: number, set: (n: number) => void, label: string) => <input type="number" step="any" aria-label={label} className="field !min-h-10 text-right tabular-nums" value={v} onChange={(e) => set(Number(e.target.value))} />;
   return (
-    <div><FileBar file={file} onReset={startOver} />
-      <div className="sheet lift grid gap-6 p-5 sm:p-8">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{HEAD.map(([k, l]) => <label key={k} className="grid gap-1"><span className="font-semibold">{l}</span><input dir="auto" className="field" value={inv[k] as string} onChange={(e) => setInv({ ...inv, [k]: e.target.value })} /></label>)}</div>
-        <div className="overflow-x-auto"><table className="w-full min-w-[40rem]"><thead><tr className="text-left"><th className="py-2">Description</th><th className="w-28 px-2">Quantity</th><th className="w-36 px-2">Unit price</th><th className="w-36 px-2">Total</th><th className="w-12"><span className="sr-only">Remove</span></th></tr></thead>
-          <tbody>{inv.items.map((it, i) => <tr key={i}><td className="py-1"><input dir="auto" aria-label="Description" className="field !min-h-10" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} /></td><td className="px-2">{amount(it.quantity, (quantity) => setItem(i, { quantity }), 'Quantity')}</td><td className="px-2">{amount(it.unitPrice, (unitPrice) => setItem(i, { unitPrice }), 'Unit price')}</td><td className="px-2">{amount(it.total, (total) => setItem(i, { total }), 'Total')}</td><td><button className="btn btn-quiet btn-icon" aria-label={`Remove ${it.description || 'line'}`} onClick={() => setInv({ ...inv, items: inv.items.filter((_, k) => k !== i) })}><Trash2 /></button></td></tr>)}</tbody></table>
-          <button className="btn btn-sm mt-2" onClick={() => setInv({ ...inv, items: [...inv.items, { description: '', quantity: 1, unitPrice: 0, total: 0 }] })}><Plus />Add a line</button></div>
-        <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_9rem] items-center gap-2"><dt>Lines add up to</dt><dd className="pr-3 text-right tabular-nums">{sum.toFixed(2)}</dd>{([['discount', 'Discount'], ['shipping', 'Shipping'], ['tax', 'Tax'], ['total', 'Total']] as const).map(([k, l]) => <div key={k} className="contents"><dt className={k === 'total' ? 'font-bold' : ''}>{l}</dt><dd>{amount(inv[k], (v) => setInv({ ...inv, [k]: v }), l)}</dd></div>)}</dl>
-        {off && <p className="note">These lines come to {expect.toFixed(2)}, but the total says {inv.total.toFixed(2)}. Check for a misread number, or tax already included in the prices. <button className="font-semibold underline" onClick={() => setInv({ ...inv, total: expect })}>Use {expect.toFixed(2)}</button></p>}
-        <div className="flex flex-wrap gap-3"><button className="btn btn-main min-h-12" onClick={() => save('xlsx')}><Download />Download Excel</button><button className="btn min-h-12" onClick={() => save('csv')}><Download />Download CSV</button></div>
-        <p className="text-soft">Check the numbers against the original before you use them.</p>
+    <div className="grid gap-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{HEAD.map(([k, l]) => <label key={k} className="grid gap-1"><span className="font-semibold">{l}</span><input dir="auto" className="field" value={inv[k] as string} onChange={(e) => setInv({ ...inv, [k]: e.target.value })} /></label>)}</div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[40rem]"><thead><tr className="text-left"><th className="py-2">Description</th><th className="w-28 px-2">Quantity</th><th className="w-36 px-2">Unit price</th><th className="w-36 px-2">Total</th><th className="w-12"><span className="sr-only">Remove</span></th></tr></thead>
+        <tbody>{inv.items.map((it, i) => <tr key={i}><td className="py-1"><input dir="auto" aria-label="Description" className="field !min-h-10" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} /></td><td className="px-2">{amount(it.quantity, (quantity) => setItem(i, { quantity }), 'Quantity')}</td><td className="px-2">{amount(it.unitPrice, (unitPrice) => setItem(i, { unitPrice }), 'Unit price')}</td><td className="px-2">{amount(it.total, (total) => setItem(i, { total }), 'Total')}</td><td><button className="btn btn-quiet btn-icon" aria-label={`Remove ${it.description || 'line'}`} onClick={() => setInv({ ...inv, items: inv.items.filter((_, k) => k !== i) })}><Trash2 /></button></td></tr>)}</tbody></table>
+        <button className="btn btn-sm mt-2" onClick={() => setInv({ ...inv, items: [...inv.items, { description: '', quantity: 1, unitPrice: 0, total: 0 }] })}><Plus />Add a line</button></div>
+      <dl className="ml-auto grid w-full max-w-xs grid-cols-[1fr_9rem] items-center gap-2"><dt>Lines add up to</dt><dd className="pr-3 text-right tabular-nums">{sum.toFixed(2)}</dd>{([['discount', 'Discount'], ['shipping', 'Shipping'], ['tax', 'Tax'], ['total', 'Total']] as const).map(([k, l]) => <div key={k} className="contents"><dt className={k === 'total' ? 'font-bold' : ''}>{l}</dt><dd>{amount(inv[k], (v) => setInv({ ...inv, [k]: v }), l)}</dd></div>)}</dl>
+      {off && <p className="note">These lines come to {expect.toFixed(2)}, but the total says {inv.total.toFixed(2)}. Check for a misread number, or tax already included in the prices. <button className="font-semibold underline" onClick={() => setInv({ ...inv, total: expect })}>Use {expect.toFixed(2)}</button></p>}
+    </div>
+  );
+}
+
+interface Read { file: File; inv?: Invoice; error?: UserError; cut: number }
+export function Invoices() {
+  const [all, setFiles] = useFiles(), files = all.slice(0, MOST), n = files.length, many = n > 1;
+  const [list, setList] = useState<Read[]>([]), [at, setAt] = useState(0), [seen, setSeen] = useState<Set<number>>(new Set([0]));
+  const job = useJob<true>(), again = useJob<true>();
+  const startOver = () => { job.reset(); again.reset(); setList([]); setAt(0); setSeen(new Set([0])); setFiles([]); };
+  const read = async (file: File, p: Progress, name: string): Promise<Read> => {
+    const { text, cut } = await textOf(file, 390_000, p);
+    p(0.4, name); // stops here when cancelled, before anything is sent
+    return { file, inv: await ask<Invoice>('/api/ai/extract-invoice', { text }), cut };
+  };
+  const go = () => job.run(async (p) => {
+    const out: Read[] = [];
+    for (const [i, file] of files.entries()) {
+      // One that can't be read doesn't stop the others. It's shown with the reason.
+      try { out.push(await read(file, (v, l) => p((i + v) / n, many ? `Invoice ${i + 1} of ${n}` : l), 'Reading the invoice')); }
+      catch (e) { if (!many || !(e instanceof UserError)) throw e; out.push({ file, error: e, cut: 0 }); }
+    }
+    setList(out); return true;
+  });
+  const extra = all.length > MOST && <p className="note">You can read {MOST} invoices at a time. The first {MOST} are here, and the other {all.length - MOST} were left out.</p>;
+  if (!n) return <FileDrop exts={['pdf']} multiple onFiles={setFiles}><Notice /></FileDrop>;
+  if (!list.length) return (
+    <div className="grid max-w-xl grid-cols-1 gap-4">
+      {many ? <div className="flex items-center justify-between gap-3"><h2 className="text-xl">{n} invoices</h2><button className="btn btn-sm btn-quiet" onClick={startOver}>Start over</button></div> : <FileBar file={files[0]} onReset={startOver} />}
+      {extra}
+      {many && !job.busy && <ul className="divide-y divide-line border-y border-line">{files.map((f, i) => <li key={i} className="flex items-center gap-3 py-1"><span className="min-w-0 flex-1 truncate" title={f.name}>{f.name}</span><button className="btn btn-quiet btn-icon" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, k) => k !== i))}><Trash2 /></button></li>)}</ul>}
+      {!job.busy && n < MOST && <FileDrop compact exts={['pdf']} multiple onFiles={(f) => { job.reset(); setFiles([...files, ...f]); }} />}
+      <p className="note">The text of {many ? `these ${n} invoices` : 'this 1 invoice'} will be sent to Google Gemini. Mittenfold doesn’t store it.</p>
+      <Problem error={job.error} files={files} />
+      {job.busy ? <Working at={job.at} label={job.label} onCancel={job.reset} /> : <button className="btn btn-main min-h-12 justify-self-start" onClick={go}>{many ? `Read ${n} invoices` : 'Read this invoice'}</button>}
+    </div>
+  );
+  const cur = list[at], open = (i: number) => { again.reset(); setAt(i); setSeen((s) => new Set(s).add(i)); };
+  const state = (r: Read, i: number) => (!r.inv ? 'Not read' : sums(r.inv).off ? 'Total doesn’t match' : seen.has(i) ? 'Opened' : 'Not opened yet');
+  const unread = list.filter((r) => !r.inv).length, unseen = list.filter((r, i) => r.inv && !seen.has(i)).length;
+  const put = (r: Read) => setList((l) => l.map((x) => (x.file === r.file ? r : x)));
+  const save = async (type: 'xlsx' | 'csv') => download(many ? await manySheets(list.map((r) => ({ name: r.file.name, inv: r.inv }))) : await oneSheet(cur.inv!, baseName(cur.file.name), type));
+  return (
+    <div className="grid grid-cols-1 gap-4">
+      {many ? <div className="flex items-center justify-between gap-3"><h2 className="text-xl">{n} invoices</h2><button className="btn btn-sm btn-quiet" onClick={startOver}>Start over</button></div> : <FileBar file={cur.file} onReset={startOver} />}
+      {extra}
+      {many && <nav aria-label="Invoices"><ol className="sheet max-h-72 divide-y divide-line overflow-y-auto">{list.map((r, i) => (
+        <li key={i}><button className={`flex w-full items-baseline gap-3 px-4 py-2.5 text-start ${i === at ? 'bg-well font-semibold' : ''}`} aria-current={i === at || undefined} onClick={() => open(i)}>
+          <span className="tabular-nums text-soft">{i + 1}</span><span className="min-w-0 flex-1 truncate">{r.inv?.vendor || r.file.name}</span><span className={`shrink-0 text-sm ${!r.inv || sums(r.inv).off ? 'font-semibold text-bad' : 'text-soft'}`}>{state(r, i)}</span></button></li>))}</ol></nav>}
+      <div className="sheet lift grid grid-cols-1 gap-6 p-5 sm:p-8" data-testid="invoice">
+        {many && <div className="flex flex-wrap items-center gap-3"><h3 className="min-w-0 flex-1 truncate text-lg">{at + 1}. {cur.file.name}</h3><button className="btn btn-sm" disabled={!at} onClick={() => open(at - 1)}>Previous</button><button className="btn btn-sm" disabled={at === n - 1} onClick={() => open(at + 1)}>Next</button></div>}
+        {cur.cut > 0 && <p className="note">{cutNote(cur.cut)}</p>}
+        {cur.inv ? <InvoiceForm key={at} inv={cur.inv} setInv={(inv) => put({ ...cur, inv })} /> : <div className="grid justify-items-start gap-3"><Problem error={again.error ?? cur.error!} files={[cur.file]} />
+          {again.busy ? <Working at={again.at} label={again.label} onCancel={again.reset} /> : <button className="btn" onClick={() => again.run(async (p) => { put(await read(cur.file, p, 'Reading the invoice')); return true; })}>Try this one again</button>}</div>}
       </div>
+      {many && (unseen > 0 || unread > 0) && <p className="note">{[unseen > 0 && `You haven’t opened ${unseen} of these yet, so check ${unseen === 1 ? 'it' : 'them'} before you use the numbers.`, unread > 0 && `${unread} couldn’t be read. ${unread === 1 ? 'It’s' : 'They’re'} listed in the summary without amounts.`].filter(Boolean).join(' ')}</p>}
+      <div className="flex flex-wrap gap-3"><button className="btn btn-main min-h-12" disabled={unread === n} onClick={() => save('xlsx')}><Download />Download Excel</button>{!many && <button className="btn min-h-12" onClick={() => save('csv')}><Download />Download CSV</button>}</div>
+      <p className="text-soft">{many ? 'The Excel file has a summary sheet and a sheet with every item. ' : ''}Check the numbers against the original before you use them.</p>
     </div>
   );
 }

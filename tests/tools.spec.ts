@@ -153,7 +153,7 @@ test.describe('stamps land where a reader expects, on rotated and offset pages',
   test('metadata can be read, changed and wiped', async ({ page }) => {
     await open(page, 'metadata', 'report.pdf'); await page.getByLabel('Title').fill('Budget علی'); await run(page, 'Save details');
     let d = await PDFDocument.load((await save(page)).bytes, { updateMetadata: false }); expect(d.getTitle()).toBe('Budget علی');
-    await page.getByRole('button', { name: 'Change options' }).click(); await page.getByLabel('Remove all hidden details').check(); await run(page, 'Save details');
+    await page.getByRole('button', { name: 'Change options' }).click(); await run(page, 'Remove all hidden details');
     d = await PDFDocument.load((await save(page)).bytes, { updateMetadata: false }); expect(d.getProducer()).toBeUndefined(); expect(d.getTitle()).toBeUndefined();
   });
 });

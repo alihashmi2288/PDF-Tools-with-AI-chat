@@ -103,7 +103,7 @@ function Preview({ output }: { output: Output }) {
 const NEXT = ['compress', 'merge', 'edit', 'sign', 'page-numbers', 'protect', 'organize', 'pdf-to-docx', 'redact', 'ocr'];
 export function Results({ result, slug, onBack, onReset, children }: { result: Result; slug: string; onBack?: () => void; onReset: () => void; children?: React.ReactNode }) {
   const { send } = useApp();
-  const { outputs, message, warn, text } = result;
+  const { outputs, message, warn, text, list } = result;
   const [all, setAll] = useState(false);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus(); }, []);
@@ -114,6 +114,7 @@ export function Results({ result, slug, onBack, onReset, children }: { result: R
       <div className="sheet lift grid content-start gap-5 p-6 sm:p-8">
         <h2 ref={head} tabIndex={-1} className="text-2xl outline-none"><span className="hl">Done.</span> {message}</h2>
         {warn && <p className="note">{warn}</p>}
+        {list && <div><h3 className="mb-2 text-base">{list.title}</h3><ul className="list-disc space-y-1 pl-5">{list.items.map((t, i) => <li key={i} dir="auto" className="[overflow-wrap:anywhere]">{t}</li>)}</ul></div>}
         <div className="flex flex-wrap gap-3">
           {outputs.length === 1 ? <button className="btn btn-main min-h-12 px-6 text-base" onClick={() => download(first)}><Download />Download</button>
             : outputs.length > 1 && <button className="btn btn-main min-h-12 px-6 text-base" disabled={all} onClick={async () => { setAll(true); try { download(await zip(outputs, `mittenfold-${slug}.zip`)); } finally { setAll(false); } }}><Package />{all ? 'Packing' : 'Download all as a ZIP'}</button>}

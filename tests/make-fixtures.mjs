@@ -1,5 +1,5 @@
 // Generates every input file the end-to-end suite needs. Run: node tests/make-fixtures.mjs
-import { PDFDocument, StandardFonts, rgb, degrees, PDFName, PDFString, PDFNumber } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, degrees, PDFName, PDFString, PDFNumber, clip, endPath, popGraphicsState, pushGraphicsState, rectangle } from 'pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -63,6 +63,20 @@ out('second.pdf', await (await textPdf(2, 'Appendix')).save());
 { // /Rotate 90 pages and a non-zero page origin: where naive coordinate maths breaks
   const d = await textPdf(2, 'Rotated'); d.getPages().forEach(p => p.setRotation(degrees(90))); out('rotated.pdf', await d.save());
   const o = await textPdf(1, 'Offset'); o.getPage(0).setMediaBox(100, 100, 595, 742); o.getPage(0).setCropBox(100, 100, 495, 700); out('offset.pdf', await o.save());
+}
+{ // Pictures among words, for PDF to Word. 1: centred, then two side by side. 2: cropped, turned, one cut into strips. 3: two columns. 4: a picture behind the words. 5: only a picture.
+  const d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), plain = (r, g, b) => d.embedPng(png(120, 80, (x, y) => (x < 60 && y < 40 ? [255, 255, 255] : [r, g, b])));
+  const red = await plain(210, 30, 30), green = await plain(20, 140, 60), blue = await plain(30, 60, 200), say = (p, s, y, x = 60) => p.drawText(s, { x, y, size: 12, font: f });
+  const add = () => d.addPage([595, 842]), op = (p, ...o) => p.pushOperators(...o);
+  let p = add(); say(p, 'Before the red picture.', 760); p.drawImage(red, { x: 177, y: 560, width: 240, height: 160 }); say(p, 'After the red picture.', 520);
+  p.drawImage(green, { x: 60, y: 380, width: 180, height: 110 }); p.drawImage(blue, { x: 300, y: 380, width: 180, height: 110 }); say(p, 'After the pair.', 340);
+  p = add(); say(p, 'Before the cropped picture.', 760); op(p, pushGraphicsState(), rectangle(60, 640, 100, 80), clip(), endPath()); p.drawImage(red, { x: 60, y: 560, width: 240, height: 160 }); op(p, popGraphicsState());
+  say(p, 'After the cropped picture.', 600); p.drawImage(green, { x: 260, y: 440, width: 120, height: 80, rotate: degrees(90) }); say(p, 'After the turned picture.', 400);
+  for (let i = 0; i < 20; i++) p.drawImage(blue, { x: 60, y: 200 + i * 5, width: 200, height: 5 }); say(p, 'After the strips.', 160);
+  p = add(); for (const [x, c] of [[60, 'Left'], [320, 'Right']]) { say(p, `${c} column, first line`, 760, x); if (c === 'Right') p.drawImage(red, { x, y: 640, width: 200, height: 100 }); say(p, `${c} column, last line`, 610, x); }
+  p = add(); p.drawImage(blue, { x: 0, y: 0, width: 595, height: 842 }); say(p, 'Words over a full page picture.', 700);
+  p = add(); p.drawImage(green, { x: 0, y: 0, width: 595, height: 842 });
+  out('pictured.pdf', await d.save());
 }
 { // scan-like: one photo per page, no text
   const d = await PDFDocument.create(); const im = await d.embedPng(photo);

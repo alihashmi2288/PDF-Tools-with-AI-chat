@@ -58,6 +58,7 @@ export default function SimpleTool({ slug }: { slug: string }) {
         {spec.sample && !files.length && <button type="button" className="btn btn-sm justify-self-start" onClick={() => change(spec.sample!.opts)}>{spec.sample.label}</button>}
         <Problem error={job.error} files={files} />
         {job.busy ? <Working at={job.at} label={job.label} onCancel={reset} /> : <button className="btn btn-main min-h-12 text-base" disabled={short || reading}>{spec.action}</button>}
+        {spec.also && !job.busy && files.length > 0 && <div className="grid gap-1.5 border-t border-line pt-5"><button type="button" className="btn min-h-12" onClick={() => job.run((p) => spec.also!.run(files, p))}>{spec.also.action}</button><p className="text-sm text-soft">{spec.also.help}</p></div>}
         {short && <p className="text-soft">Add at least {min} files.</p>}
         {!job.busy && files.length > 0 && <button type="button" className="btn btn-quiet btn-sm" onClick={startOver}>Start over</button>}
       </div>

@@ -3,19 +3,22 @@ import { Progress, breathe, canvasBlob, loadPdf } from './core';
 import { dropUnreachable } from './pages';
 
 export type Level = 'light' | 'balanced' | 'strong';
-const LEVELS: Record<Level, { px: number; q: number }> = {
+interface Setting { px: number; q: number }
+const LEVELS: Record<Level, Setting> = {
   // Longest image side allowed: 220, 150 and 100 dpi across an A4 page.
   light: { px: 2600, q: 0.85 }, balanced: { px: 1750, q: 0.72 }, strong: { px: 1170, q: 0.52 },
 };
+/** Steps towards a chosen size, best first. The last is about 95 dpi across an A4 page: any lower and small print stops being readable. */
+const STEPS: (Setting | null)[] = [null, { px: 4200, q: 0.95 }, { px: 3300, q: 0.91 }, { px: 2600, q: 0.85 }, { px: 2200, q: 0.8 }, { px: 1900, q: 0.74 }, { px: 1650, q: 0.68 }, { px: 1450, q: 0.6 }, { px: 1300, q: 0.54 }, { px: 1200, q: 0.47 }, { px: 1100, q: 0.4 }];
 const N = PDFName.of;
 
 /**
  * Re-encodes the images inside a PDF and drops leftover objects. Text, fonts and vector
  * drawings are never touched, so words stay sharp and selectable at every level.
  */
-export async function compressPdf(file: Blob, level: Level, progress?: Progress) {
+export async function compressPdf(file: Blob | Uint8Array, how: Level | Setting | null, progress?: Progress) {
   const doc = await loadPdf(file);
-  const { px, q } = LEVELS[level];
+  const set = typeof how === 'string' ? LEVELS[how] : how;
   dropUnreachable(doc);
   const masks = new Set<string>();
   const images: [PDFRef, PDFRawStream][] = [];
@@ -27,15 +30,30 @@ export async function compressPdf(file: Blob, level: Level, progress?: Progress)
   let changed = 0;
   for (const [i, [ref, img]] of images.entries()) {
     progress?.(i / images.length, `Image ${i + 1} of ${images.length}`);
-    if (masks.has(ref.tag)) continue;
+    if (masks.has(ref.tag) || !set) continue;
     try {
-      const next = await shrink(doc, img, px, q);
+      const next = await shrink(doc, img, set.px, set.q);
       if (next && next.contents.length < img.contents.length * 0.95) { doc.context.assign(ref, next); changed++; }
     } catch { /* an image we can't decode is left exactly as it was */ }
     await breathe();
   }
   const bytes = await doc.save({ useObjectStreams: true });
-  return { bytes, images: images.length - masks.size, changed };
+  const left = images.reduce((a, [ref]) => { const o = doc.context.lookup(ref); return a + (o instanceof PDFRawStream ? o.contents.length : 0); }, 0);
+  return { bytes, images: images.length - masks.size, changed, left };
+}
+
+/** Finds the best quality that fits the size asked for. When none does, gives the smallest that can still be read. */
+export async function compressTo(file: Blob, most: number, progress?: Progress) {
+  if (file.size <= most) return { bytes: null, fits: true, pictures: false };
+  const raw = new Uint8Array(await file.arrayBuffer()); let tries = 0;
+  const attempt = (i: number) => { const from = tries++ / 5; return compressPdf(raw, STEPS[i], (v, l) => progress?.(Math.min(0.99, from + v / 5), l)); };
+  let lo = 0, hi = STEPS.length - 1, best = await attempt(hi);
+  if (best.bytes.length > most) return { bytes: best.bytes.length < file.size ? best.bytes : null, fits: false, pictures: best.left > best.bytes.length / 2 };
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1, r = await attempt(mid);
+    if (r.bytes.length <= most) { hi = mid; best = r; } else lo = mid + 1;
+  }
+  return { bytes: best.bytes, fits: true, pictures: true };
 }
 
 async function shrink(doc: PDFDocument, img: PDFRawStream, maxPx: number, q: number): Promise<PDFRawStream | null> {

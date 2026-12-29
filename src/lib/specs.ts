@@ -12,7 +12,7 @@ export interface Field {
   help?: string;
   show?: (o: Opts) => boolean;
 }
-export interface Result { outputs: Output[]; message: string; warn?: string; text?: string }
+export interface Result { outputs: Output[]; message: string; warn?: string; text?: string; list?: { title: string; items: string[] } }
 export interface Spec {
   multiple?: boolean;
   /** Minimum number of files. 0 means it can run from typed input alone. */
@@ -26,6 +26,8 @@ export interface Spec {
   /** Fill options from the chosen file. */
   prepare?: (file: File) => Promise<Opts>;
   sample?: { label: string; opts: Opts };
+  /** A second thing the tool does, with its own button. The options above don't apply to it. */
+  also?: { action: string; help: string; run: (files: File[], progress: Progress) => Promise<Result> };
 }
 
 const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`;
@@ -52,6 +54,22 @@ const each = async (files: File[], progress: Progress, fn: (f: File, p: Progress
 const officeFields = [paper, { ...turn, options: turn.options!.slice(1) }, margins];
 const officeDefaults = { paper: 'a4', orientation: 'portrait', margin: '48' };
 const single = (o: Output, message: string, text?: string): Result => ({ outputs: [o], message, text });
+
+/** Compresses each file to fit a size, and explains any that can't. */
+async function fitSize(files: File[], kb: number, p: Progress): Promise<Result> {
+  const { compressTo } = await import('./engine/compress'), most = kb * 1000, goal = kb >= 1000 ? `${kb / 1000} MB` : `${kb} KB`;
+  const outputs: Output[] = [], over: string[] = []; let before = 0, after = 0, same = 0;
+  for (const [i, f] of files.entries()) {
+    const r = await compressTo(f, most, (v, l) => p((i + v) / files.length, l)), size = r.bytes?.length ?? f.size;
+    before += f.size; after += size;
+    outputs.push(r.bytes ? pdf(f, '-compressed', r.bytes) : { name: f.name, blob: f });
+    if (r.fits && !r.bytes) same++;
+    if (!r.fits) over.push(`${files.length > 1 ? `“${f.name}”` : 'This PDF'} can’t get down to ${goal}. The smallest readable version is ${formatSize(size)}. ${r.pictures ? 'Its pictures would be too blurred to read if they were any smaller.' : 'Most of what’s left is text, fonts and drawings, which don’t shrink the way pictures do.'}`);
+  }
+  if (over.length) over.push('To go lower, split it into parts or take out pages you don’t need.');
+  const message = same === files.length ? `Already under ${goal}, so nothing was changed.` : after < before ? `${formatSize(before)} down to ${formatSize(after)}.` : 'Already as small as it gets.';
+  return { outputs, message, warn: over.join(' ') || undefined };
+}
 
 export const SPECS: Record<string, Spec> = {
   merge: {
@@ -81,9 +99,15 @@ export const SPECS: Record<string, Spec> = {
     },
   },
   compress: {
-    multiple: true, action: 'Compress PDF', defaults: { level: 'balanced' },
-    fields: [{ key: 'level', type: 'choice', label: 'How small?', options: [['light', 'Best quality'], ['balanced', 'Balanced'], ['strong', 'Smallest']], help: 'Only pictures are reduced. Text and line drawings stay sharp.' }],
+    multiple: true, action: 'Compress PDF', defaults: { by: 'quality', level: 'balanced', size: '500', custom: 300 },
+    fields: [
+      { key: 'by', type: 'choice', label: 'Choose by', options: [['quality', 'Quality'], ['size', 'File size']] },
+      { key: 'level', type: 'choice', label: 'How small?', options: [['light', 'Best quality'], ['balanced', 'Balanced'], ['strong', 'Smallest']], help: 'Only pictures are reduced. Text and line drawings stay sharp.', show: (o) => o.by === 'quality' },
+      { key: 'size', type: 'select', label: 'No bigger than', options: [['200', '200 KB'], ['500', '500 KB'], ['1000', '1 MB'], ['2000', '2 MB'], ['custom', 'Another size']], help: 'Only pictures are reduced, and never so far that they can’t be read.', show: (o) => o.by === 'size' },
+      { key: 'custom', type: 'number', label: 'Size in KB', min: 10, max: 100_000, help: '1,000 KB is 1 MB.', show: (o) => o.by === 'size' && o.size === 'custom' },
+    ],
     run: async (files, o, p) => {
+      if (o.by === 'size') return fitSize(files, Number(o.size === 'custom' ? o.custom : o.size), p);
       const { compressPdf } = await import('./engine/compress');
       const outputs: Output[] = []; let before = 0, after = 0, noImages = true;
       for (const [i, f] of files.entries()) {
@@ -169,13 +193,19 @@ export const SPECS: Record<string, Spec> = {
     run: async ([f], o, p) => single(pdf(f, '-bw', await (await P()).grayscale(f, o.mode, o.threshold, p)), 'Colour removed.'),
   },
   metadata: {
-    action: 'Save details', defaults: { wipe: false, title: '', author: '', subject: '', keywords: '', creator: '', producer: '' },
+    action: 'Save details', defaults: { title: '', author: '', subject: '', keywords: '', creator: '', producer: '' },
     prepare: async (f) => ({ ...(await (await P()).readInfo(f)) }),
     fields: [
-      { key: 'wipe', type: 'check', label: 'Remove all hidden details' },
-      ...([['title', 'Title'], ['author', 'Author'], ['subject', 'Subject'], ['keywords', 'Keywords'], ['creator', 'Made with'], ['producer', 'PDF software']] as const).map(([key, label]): Field => ({ key, type: 'text', label, show: (o) => !o.wipe })),
+      ...([['title', 'Title'], ['author', 'Author'], ['subject', 'Subject'], ['keywords', 'Keywords'], ['creator', 'Made with'], ['producer', 'PDF software']] as const).map(([key, label]): Field => ({ key, type: 'text', label })),
     ],
-    run: async ([f], o) => single(pdf(f, '-details', await (await P()).writeInfo(f, o.wipe ? null : (o as any))), o.wipe ? 'Hidden details removed.' : 'Details saved.'),
+    run: async ([f], o) => single(pdf(f, '-details', await (await P()).writeInfo(f, o as any)), 'Details saved.'),
+    also: {
+      action: 'Remove all hidden details', help: 'Takes out the title, author, comments, attached files and scripts. Form entries, links and bookmarks stay.',
+      run: async ([f]) => {
+        const { bytes, found, signed } = await (await import('./engine/scrub')).removeHidden(f);
+        return { ...single(pdf(f, '-clean', bytes), found.length ? 'Hidden details removed.' : 'There were no hidden details to remove.'), list: found.length ? { title: 'What was found and removed', items: found } : undefined, warn: signed ? 'This PDF was digitally signed. The signature no longer counts, because the file has changed.' : undefined };
+      },
+    },
   },
   'flatten-pdf': {
     multiple: true, action: 'Flatten PDF', defaults: {}, fields: [],
@@ -231,7 +261,10 @@ export const SPECS: Record<string, Spec> = {
       return { outputs: [pdf(f, '-searchable', r.bytes), { name: `${baseName(f.name)}.txt`, blob: new Blob([r.text], { type: 'text/plain;charset=utf-8' }) }], message: 'The pages look the same, and now you can search and copy the text.', warn: r.confidence < 65 ? 'Some of the scan was hard to read, so check the text for mistakes.' : undefined, text: r.text };
     },
   },
-  'pdf-to-docx': { action: 'Convert to Word', defaults: {}, fields: [], run: async ([f], _, p) => ({ ...single(await (await X()).toDocx(f, p), 'Word document ready.'), warn: 'Pictures aren’t carried over yet. Use Extract images if you need them.' }) },
+  'pdf-to-docx': { action: 'Convert to Word', defaults: {}, fields: [], run: async ([f], _, p) => {
+    const { output, pictures: n, left } = await (await X()).toDocx(f, p);
+    return { ...single(output, n ? `Word document ready, with ${n} picture${n === 1 ? '' : 's'}.` : 'Word document ready.'), warn: [n && 'Pictures sit close to where they were, but check their places in Word.', left && `The full-page picture behind the text on ${pages(left)} was left out.`].filter(Boolean).join(' ') || undefined };
+  } },
   'pdf-to-xlsx': { action: 'Convert to Excel', defaults: { sheets: 'pages' }, fields: [{ key: 'sheets', type: 'choice', label: 'Sheets', options: [['pages', 'One per page'], ['one', 'All in one']] }], run: async ([f], o, p) => single(await (await X()).toXlsx(f, o.sheets === 'one', p), 'Spreadsheet ready.') },
   'pdf-to-pptx': { action: 'Convert to PowerPoint', defaults: { mode: 'image' }, fields: [{ key: 'mode', type: 'choice', label: 'Slides as', options: [['image', 'Exact pictures'], ['text', 'Editable text']], help: 'Editable text leaves out pictures and backgrounds.' }], run: async ([f], o, p) => single(await (await X()).toPptx(f, o.mode, p), 'Presentation ready.') },
   'pdf-to-images': {

@@ -50,8 +50,13 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
   };
   let ctm: M = vp.transform, s = { ...START }, tm: M = [1, 0, 0, 1, 0, 0], x = 0, y = 0, lx = 0, ly = 0;
   const stack: [M, typeof s][] = [], letters: Letter[] = [], boxes: Drawn[] = [], pictures: Drawn[] = [];
-  let now = 0, path: M | null = null;
+  let now = 0, path: M | null = null, shape: M | null = null;
   const area = (m: M, x0: number, y0: number, x1: number, y1: number) => bounds([[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([p, q]) => at(m, p, q)));
+  const clips: (Drawn['box'] | undefined)[] = []; let clip: Drawn['box'] | undefined;
+  const within = (b: Drawn['box']): Drawn['box'] => (clip ? [Math.max(b[0], clip[0]), Math.max(b[1], clip[1]), Math.min(b[2], clip[2]), Math.min(b[3], clip[3])] : b);
+  /** Only the part of a picture that its page lets through counts. */
+  const picture = (m: M) => { const box = within(area(m, 0, 0, 1, 1)); if (box[2] > box[0] && box[3] > box[1]) pictures.push({ n: now, box }); };
+  const push = () => { stack.push([ctm, s]); clips.push(clip); }, pop = () => { const p = stack.pop(); if (p) { [ctm, s] = p; clip = clips.pop(); } };
   // The outline of a simple shape is all that's needed to know what it covers.
   const fill = () => { if (path?.every(Number.isFinite) && s.light < 0.35 && s.alpha > 0.7) { const box = area(ctm, path[0], path[1], path[2], path[3]); if (box[2] - box[0] > 4 && box[3] - box[1] > 4) boxes.push({ n: now, box }); } path = null; };
   const setFont = async (id: string, size: number) => { const font = await fontOf(id); s = { ...s, font, fm: font?.fontMatrix ?? START.fm, size: Math.abs(size), flip: size < 0 ? -1 : 1 }; };
@@ -85,11 +90,12 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
     const a: any = argsArray[i];
     now = i;
     switch (fnArray[i]) {
-      case OPS.save: stack.push([ctm, s]); break;
-      case OPS.restore: { const p = stack.pop(); if (p) [ctm, s] = p; break; }
+      case OPS.save: push(); break;
+      case OPS.restore: pop(); break;
+      case OPS.clip: case OPS.eoClip: if (shape?.every(Number.isFinite)) clip = within(area(ctm, shape[0], shape[1], shape[2], shape[3])); break;
       case OPS.transform: ctm = mul(ctm, a); break;
-      case OPS.paintFormXObjectBegin: stack.push([ctm, s]); if (a[0]) ctm = mul(ctm, a[0]); break;
-      case OPS.paintFormXObjectEnd: { const p = stack.pop(); if (p) [ctm, s] = p; break; }
+      case OPS.paintFormXObjectBegin: push(); if (a[0]) ctm = mul(ctm, a[0]); break;
+      case OPS.paintFormXObjectEnd: pop(); break;
       case OPS.beginText: tm = [1, 0, 0, 1, 0, 0]; x = y = lx = ly = 0; break;
       case OPS.setTextMatrix: tm = typeof a[0] === 'number' ? [...a] : [...a[0]]; x = y = lx = ly = 0; break;
       case OPS.moveText: move(a[0], a[1]); break;
@@ -101,10 +107,13 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
       case OPS.setTextRenderingMode: s = { ...s, mode: a[0] }; break;
       case OPS.setFillRGBColor: s = { ...s, light: (0.3 * a[0] + 0.59 * a[1] + 0.11 * a[2]) / 255 }; break;
       case OPS.setFillColorN: case OPS.setFillTransparent: s = { ...s, light: 1 }; break; // a pattern
-      case OPS.constructPath: path = a[0].length <= 6 ? a[2] : null; break;
+      case OPS.constructPath: shape = a[2]; path = a[0].length <= 6 ? a[2] : null; break;
       case OPS.fill: case OPS.eoFill: case OPS.fillStroke: case OPS.eoFillStroke: case OPS.closeFillStroke: case OPS.closeEOFillStroke: fill(); break;
       case OPS.stroke: case OPS.closeStroke: case OPS.endPath: path = null; break;
-      case OPS.paintImageXObject: case OPS.paintInlineImageXObject: case OPS.paintImageMaskXObject: pictures.push({ n: i, box: area(ctm, 0, 0, 1, 1) }); break;
+      case OPS.paintImageXObject: case OPS.paintInlineImageXObject: case OPS.paintImageMaskXObject: picture(ctm); break;
+      // The same picture drawn many times in a row arrives as one instruction.
+      case OPS.paintImageXObjectRepeat: for (let k = 0; k + 1 < a[3].length; k += 2) picture(mul(ctm, [a[1], 0, 0, a[2], a[3][k], a[3][k + 1]])); break;
+      case OPS.paintInlineImageXObjectGroup: for (const g of a[1]) picture(mul(ctm, g.transform)); break;
       case OPS.setCharSpacing: s = { ...s, cs: a[0] }; break;
       case OPS.setWordSpacing: s = { ...s, ws: a[0] }; break;
       case OPS.setHScale: s = { ...s, hs: a[0] / 100 }; break;

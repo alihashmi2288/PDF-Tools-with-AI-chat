@@ -46,6 +46,6 @@ The suite uses installed Google Chrome, opens the files each tool produces, and 
 
 ## Known limits
 
-- PDF to Word doesn't carry pictures over; use Extract images.
+- PDF to Word carries pictures over, but not charts drawn with lines or pictures that fill the page behind text.
 - PDF/A output follows PDF/A-2b, but check it with a validator such as veraPDF where certification matters.
 - The AI rate limit is kept in memory per server. Put a shared limiter in front of a busy public site.

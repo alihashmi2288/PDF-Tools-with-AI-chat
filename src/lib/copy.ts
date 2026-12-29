@@ -33,10 +33,10 @@ export const COPY: Record<string, Copy> = {
   },
   compress: {
     h1: 'Compress a PDF', title: 'Compress PDF online, free',
-    meta: 'Make a PDF smaller by shrinking its pictures while text stays sharp. Three quality levels, and your file isn’t uploaded.',
-    steps: ['Choose one or more PDFs.', 'Pick Best quality, Balanced or Smallest.', 'Press Compress PDF. You’ll see the old and new size before you download.'],
+    meta: 'Make a PDF smaller, or get it under 200 KB, 500 KB, 1 MB or 2 MB, while text stays sharp. Your file isn’t uploaded.',
+    steps: ['Choose one or more PDFs.', 'Pick a quality, or choose File size and say how big it may be.', 'Press Compress PDF. You’ll see the old and new size before you download.'],
     notes: ['Only pictures are reduced. Text and line drawings are left alone, so words stay sharp and searchable.', 'On an A4 page, the three levels allow pictures of roughly 220, 150 and 100 dpi.', 'You never get a bigger file. If nothing can be saved, you get the original back.'],
-    qa: [['Why did my PDF hardly shrink?', 'It’s probably mostly text, or its pictures were already compressed. There’s little left to remove in either case.'], ['Can I compress to an exact size, such as 200 KB?', 'Not directly. Try Smallest. If the result is still too big, split the PDF or remove pages you don’t need.']],
+    qa: [['Why did my PDF hardly shrink?', 'It’s probably mostly text, or its pictures were already compressed. There’s little left to remove in either case.'], ['Can I compress a PDF to 200 KB or 1 MB?', 'Yes. Choose File size, then 200 KB, 500 KB, 1 MB, 2 MB or a size of your own. You get the best quality that fits.'], ['What if it can’t get that small?', 'You get the smallest version that can still be read, and the reason. Pictures are never blurred past reading just to hit a number.']],
   },
   organize: {
     h1: 'Organize PDF pages', title: 'Organize PDF pages: move, turn, add, delete',
@@ -175,18 +175,18 @@ export const COPY: Record<string, Copy> = {
   },
   metadata: {
     h1: 'Edit or remove PDF metadata', title: 'Edit or remove PDF metadata, free',
-    meta: 'See and change a PDF’s hidden title, author, subject, keywords and software details, or remove them all. No upload.',
-    steps: ['Choose a PDF to see the details stored in it.', 'Change any of them, or tick “Remove all hidden details”.', 'Press Save details and download the PDF.'],
-    notes: ['These details often include the author’s name and the program that made the file.', 'The title here is what many readers and browsers show in the window or tab.', 'This doesn’t touch what’s written on the pages.'],
-    qa: [['Why remove metadata before sharing a PDF?', 'It can reveal a name or company you didn’t mean to share.'], ['Does it remove comments and hidden text?', 'No, only the document details. Use Flatten PDF for comments and Redact PDF for private content.']],
+    meta: 'See and change a PDF’s title and author, or remove all hidden details, comments, attached files and scripts at once. No upload.',
+    steps: ['Choose a PDF to see the details stored in it.', 'Change any of them and press Save details, or press Remove all hidden details.', 'Read what was removed, then download the PDF.'],
+    notes: ['These details often include the author’s name and the program that made the file.', 'The title here is what many readers and browsers show in the window or tab.', 'Removing everything takes out the title, author, comments, attached files, scripts, earlier versions and camera details inside photos.', 'Comments include highlights, notes and text boxes added on top of a page. What’s written on the page itself stays, and so do form entries, links and bookmarks.'],
+    qa: [['Why remove metadata before sharing a PDF?', 'It can reveal a name or company you didn’t mean to share.'], ['Does it remove comments and hidden text?', '“Remove all hidden details” takes out comments. It doesn’t look for hidden text or black out private words. Use Redact PDF for that.']],
   },
 
   // ---------------------------------------------------------------- from pdf
   'pdf-to-docx': {
     h1: 'Convert PDF to Word', title: 'PDF to Word converter, free (.docx)',
-    meta: 'Turn a PDF into an editable Word document with its headings, lists and tables. It runs in your browser with no upload.',
+    meta: 'Turn a PDF into an editable Word document with its headings, lists, tables and pictures. It runs in your browser with no upload.',
     steps: ['Choose a PDF.', 'Press Convert to Word.', 'Download the .docx and open it in Word, Google Docs or LibreOffice.'],
-    notes: ['Headings, lists, tables, bold and italics are rebuilt as real Word formatting.', 'Pictures aren’t carried over. Get them with Extract images.', 'It’s made for editing the words, not for an exact copy of the page design.'],
+    notes: ['Headings, lists, tables, bold and italics are rebuilt as real Word formatting.', 'Pictures are placed close to where they were, between the same paragraphs. Charts and drawings made of lines aren’t carried over, nor is a picture that fills the page behind the text.', 'It’s made for editing the words, not for an exact copy of the page design.'],
     qa: [['Can I convert a scanned PDF to Word?', 'Run OCR PDF first, then convert the searchable copy.'], ['Why does the layout look different?', 'A PDF stores where each letter sits, not what is a paragraph or a table. That structure is worked out again, so complex pages may need tidying.']],
   },
   'pdf-to-xlsx': {
@@ -407,10 +407,10 @@ export const COPY: Record<string, Copy> = {
   },
   'invoice-extractor': {
     h1: 'Convert a PDF invoice to Excel', title: 'PDF invoice to Excel with AI, free',
-    meta: 'Read the supplier, line items, tax and total from a PDF invoice, correct anything, then download Excel or CSV. Uses AI.',
-    steps: ['Choose an invoice. Its text is sent to Google Gemini.', 'Check the lines and totals on screen, and fix anything that was misread.', 'Download it as Excel or CSV.'],
+    meta: 'Read the supplier, lines, tax and total from up to 20 PDF invoices, correct anything, then download one Excel file. Uses AI.',
+    steps: ['Choose one invoice, or up to 20. Their text is sent to Google Gemini when you press Read.', 'Check the lines and totals of each one on screen, and fix anything that was misread.', 'Download the Excel file. For a single invoice there’s CSV too.'],
     notes: ['You’re warned when the lines, tax and total don’t add up.', 'It reads the supplier, tax number, invoice number, dates, currency and every line.', 'Always check the numbers against the original.'],
-    qa: [['Can it read a scanned or photographed invoice?', 'Run OCR PDF on it first, then open the searchable copy here.'], ['Can I process many invoices at once?', 'It takes one at a time, so that you can check each one.']],
+    qa: [['Can it read a scanned or photographed invoice?', 'Run OCR PDF on it first, then open the searchable copy here.'], ['Can I process many invoices at once?', 'Yes, up to 20 at a time. You check each one, then get one Excel file with a summary sheet and a sheet of every item.']],
   },
   'study-ai': {
     h1: 'Make flashcards and a quiz from a PDF', title: 'AI flashcard and quiz maker from a PDF, free',

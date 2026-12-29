@@ -27,7 +27,7 @@ export async function openPdf(src: Blob | Uint8Array, extra: Record<string, unkn
 /** Browsers refuse very large canvases, so scale is capped rather than failing. */
 const MAX_PIXELS = 40_000_000;
 
-export async function renderPage(page: PDFPageProxy, scale: number, opts: { background?: string; annotations?: boolean } = {}) {
+export async function renderPage(page: PDFPageProxy, scale: number, opts: { background?: string; annotations?: boolean; before?: (g: CanvasRenderingContext2D) => void } = {}) {
   const base = page.getViewport({ scale: 1 });
   const s = Math.min(scale, Math.sqrt(MAX_PIXELS / (base.width * base.height)));
   const viewport = page.getViewport({ scale: s });
@@ -36,6 +36,7 @@ export async function renderPage(page: PDFPageProxy, scale: number, opts: { back
   canvas.height = Math.max(1, Math.round(viewport.height));
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new UserError('Your browser couldn’t create a drawing surface. Close some tabs and try again.');
+  opts.before?.(ctx);
   await page.render({ canvasContext: ctx, viewport, background: opts.background ?? '#ffffff', annotationMode: opts.annotations === false ? 0 : 1 }).promise;
   return canvas;
 }

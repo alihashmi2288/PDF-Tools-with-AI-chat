@@ -5,7 +5,8 @@ import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 export const fx = (n: string) => path.join(__dirname, 'fixtures', n);
 
-/** Every test also fails on a page error or on any request to another host. */
+const AI = /\/(tools\/(translate|contract-scanner|invoice-extractor|study-ai)|chat|workspace)\b/;
+/** Every test also fails on a page error, on any request to another host, and when a tool outside Ask AI sends anything at all. */
 export const test = base.extend<{ allow: RegExp }>({
   allow: [/^$/, { option: true }],
   page: async ({ page, allow, baseURL }, use) => {
@@ -13,7 +14,7 @@ export const test = base.extend<{ allow: RegExp }>({
     // Vercel adds its own toolbar to previews. It isn't part of the site, so only a preview run looks past it.
     const toolbar = (u: string) => !!process.env.PW_STATE && u.startsWith('https://vercel.live/');
     page.on('pageerror', (e) => bad.push(`page error: ${e.message}`));
-    page.on('request', (r) => { const u = r.url(); if (/^https?:/.test(u) && !u.startsWith(baseURL!) && !allow.test(u) && !toolbar(u)) bad.push(`outside request: ${u}`); });
+    page.on('request', (r) => { const u = r.url(); if (/^https?:/.test(u) && !u.startsWith(baseURL!) && !allow.test(u) && !toolbar(u)) bad.push(`outside request: ${u}`); if (r.method() !== 'GET' && u.startsWith(baseURL!) && !AI.test(page.url())) bad.push(`something was sent: ${r.method()} ${u}`); });
     await use(page);
     expect(bad).toEqual([]);
   },

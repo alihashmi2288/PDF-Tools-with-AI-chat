@@ -1,4 +1,4 @@
-# SEO plan for pdf-kit-ai.vercel.app
+# SEO plan for mittenfold.com (written when the address was pdf-kit-ai.vercel.app)
 
 Audited 29 December 2026: 57 pages crawled, 8 specialist audits, Lighthouse, sitemap and index checks.
 

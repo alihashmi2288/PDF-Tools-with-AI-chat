@@ -21,19 +21,19 @@ The version before this work passed 157 of 158 tests and the build. The other te
 
 ## Release 1: name and Redact
 
-- [ ] Mittenfold everywhere, letter M logo, one address setting
-- [ ] Redact: read exact letter positions, forms, comments, hidden data, patterns, final check, offline, size, searchable text
+- [x] Mittenfold everywhere, letter M logo, one address setting
+- [x] Redact: read exact letter positions, forms, comments, hidden data, patterns, final check, offline, size, searchable text
 
 ## Release 2: more redaction
 
-- [ ] Many files at once, saved lists, report
+- [x] Many files at once, saved lists, report
 
 ## Release 3: other features
 
-- [ ] Check a redacted PDF
-- [ ] Remove all hidden details, compress to a size, many invoices, pictures in Word
+- [x] Check a redacted PDF
+- [x] Remove all hidden details, compress to a size, many invoices, pictures in Word
 
 ## Waiting on the owner
 
-- `mittenfold.com` isn't registered yet, so the address stays `pdf-kit-ai.vercel.app`. Once the domain is connected in Vercel, the site picks it up on the next deploy, and the redirects can be added.
+- `mittenfold.com` is connected, and the old address redirects to it page by page. Search Console still needs a property for the new address, with its sitemap.
 - No support email was given, so the contact details on the About page are unchanged.

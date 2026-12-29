@@ -1,5 +1,6 @@
 import { Output, Progress, UserError, baseName, breathe, canvasBlob } from './core';
 import { NO_TEXT, bodySize, readText, toBlocks, toGrid } from './layout';
+import { readLetters } from './letters';
 import { openPdf, renderPage } from './pdfjs';
 
 const esc = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -59,14 +60,36 @@ ${pages.map((b, i) => `<section id="page-${i + 1}">\n${blocksToHtml(b)}</section
   return { name: `${baseName(file.name)}.html`, blob: new Blob([html], { type: 'text/html;charset=utf-8' }) };
 }
 
-export async function toDocx(file: File, progress?: Progress): Promise<Output> {
+export async function toDocx(file: File, progress?: Progress): Promise<{ output: Output; pictures: number; left: number }> {
   const d = await import('docx');
-  const read = need(await readText(file, { styles: true }, progress));
+  const step = (from: number, to: number): Progress | undefined => progress && ((v, l) => progress(from + v * (to - from), l));
+  const read = need(await readText(file, { styles: true }, step(0, 0.35)));
+  const { picturesOn, rowsOf, spotFor } = await import('./pictures'), found = (await readLetters(file, step(0.35, 0.6))).map((p) => (p.pictures ?? []).map((q) => q.box));
+  const pdf = found.some((a) => a.length) ? await openPdf(file) : null; let pictures = 0, left = 0;
   const size = Math.max(9, Math.min(14, bodySize(read)));
-  const children: any[] = [];
-  toBlocks(read).forEach((blocks, p) => {
+  const children: any[] = [], WIDE = 451, TALL = 640; // points that fit between the margins of the Word page
+  for (const [p, blocks] of toBlocks(read).entries()) {
+    const after: ReturnType<typeof rowsOf>[] = [], page = read[p];
+    if (pdf && found[p].length) {
+      progress?.(0.6 + (0.35 * p) / read.length, `Placing pictures on page ${p + 1}`);
+      const sheet = await pdf.getPage(p + 1), r = await picturesOn(sheet, found[p], blocks.length > 0);
+      sheet.cleanup(); left += r.behind; pictures += r.pictures.length;
+      for (const row of rowsOf(r.pictures)) (after[spotFor(row.length > 1 ? { x0: row[0].x0, x1: row.at(-1)!.x1, y0: Math.min(...row.map((q) => q.y0)), y1: Math.max(...row.map((q) => q.y1)) } : row[0], blocks.map((b) => b.at))] ??= []).push(row);
+      await breathe();
+    }
+    let fresh = p > 0; // the first thing on a page starts a new one in Word too
+    const breakHere = () => { const b = fresh; fresh = false; return b; };
+    const place = (i: number) => after[i]?.forEach((row) => {
+      const wide = row.reduce((a, q) => a + q.x1 - q.x0, 0), k = Math.min(1, (WIDE - 6 * (row.length - 1)) / wide, TALL / Math.max(...row.map((q) => q.y1 - q.y0))), l = row[0].x0, r = page.width - row.at(-1)!.x1;
+      const middle = Math.abs(l - r) < page.width * 0.08, end = !middle && l > page.width / 2;
+      children.push(new d.Paragraph({
+        pageBreakBefore: breakHere(), spacing: { before: 80, after: 160 }, alignment: middle ? d.AlignmentType.CENTER : end ? d.AlignmentType.RIGHT : d.AlignmentType.LEFT,
+        children: row.flatMap((q, n) => [...(n ? [new d.TextRun(' ')] : []), new d.ImageRun({ type: q.type, data: q.data, transformation: { width: ((q.x1 - q.x0) * k * 96) / 72, height: ((q.y1 - q.y0) * k * 96) / 72 }, altText: { name: `Picture ${children.length + 1}-${n + 1}`, title: '', description: `Picture from page ${p + 1}` } })]),
+      }));
+    });
     blocks.forEach((b, i) => {
-      const pageBreakBefore = p > 0 && i === 0;
+      place(i);
+      const pageBreakBefore = breakHere();
       if (b.type === 'table') {
         if (pageBreakBefore) children.push(new d.Paragraph({ pageBreakBefore, children: [] }));
         const w = Math.max(...b.rows.map((r) => r.length));
@@ -75,13 +98,15 @@ export async function toDocx(file: File, progress?: Progress): Promise<Output> {
       else if (b.type === 'item') children.push(new d.Paragraph({ pageBreakBefore, ...(b.ordered ? { numbering: { reference: 'n', level: 0 } } : { bullet: { level: 0 } }), children: [new d.TextRun(b.text)] }));
       else children.push(new d.Paragraph({ pageBreakBefore, bidirectional: b.rtl, spacing: { after: 140 }, children: [new d.TextRun({ text: b.text, bold: b.bold, italics: b.italic, rightToLeft: b.rtl })] }));
     });
-  });
+    place(blocks.length);
+  }
+  await pdf?.destroy();
   const doc = new d.Document({
     styles: { default: { document: { run: { size: Math.round(size * 2), font: 'Calibri' } } } },
     numbering: { config: [{ reference: 'n', levels: [{ level: 0, format: d.LevelFormat.DECIMAL, text: '%1.', style: { paragraph: { indent: { left: 720, hanging: 360 } } } }] }] },
     sections: [{ children }],
   });
-  return { name: `${baseName(file.name)}.docx`, blob: await d.Packer.toBlob(doc) };
+  return { output: { name: `${baseName(file.name)}.docx`, blob: await d.Packer.toBlob(doc) }, pictures, left };
 }
 
 export async function toXlsx(file: File, one: boolean, progress?: Progress): Promise<Output> {

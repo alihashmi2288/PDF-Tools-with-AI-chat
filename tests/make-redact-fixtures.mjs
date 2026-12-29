@@ -125,6 +125,19 @@ for (const turn of [90, 180, 270]) { const { d, put } = await start(1); put(0, '
   const { d, put } = await start(1), p = d.getPage(0), white = (s, y) => p.drawText(s, { x: 70, y, size: 12, color: rgb(1, 1, 1) }); white('Zelda Quill in white', 760); p.drawRectangle({ x: 60, y: 690, width: 300, height: 30, color: rgb(0.1, 0.1, 0.2) }); white('Heading on a dark bar', 700); put(0, 'An ordinary line.', 650);
   await out('white.pdf', d);
 }
+{ // One of every hidden detail, beside things that must stay: a link, a form entry, a bookmark and the picture itself. The photo carries a camera's notes.
+  const { d, f, put } = await start(2), ctx = d.context, p = d.getPage(0);
+  put(0, 'Words on the page stay.', 760); put(1, 'Second page.', 760);
+  p.drawImage(await d.embedJpg(Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/4QBERXhpZgAATU0AKgAAAAgAAgEPAAIAAAAJAAAAJoKYAAIAAAAMAAAAMAAAAABaZWxkYUNhbQAAWmVsZGEgUXVpbGwA//4AFVplbGRhIFF1aWxsIGNvbW1lbnT/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAgADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwChRRRXgH6MFQ1NUNfS5B/y8+X6nw/F3/Ln/t7/ANtCiiivpj4cKKKKACiiigAooooA/9k=', 'base64'))), { x: 60, y: 500, width: 240, height: 160 });
+  d.setTitle('Zelda Quill file'); d.setAuthor('Zelda Quill'); await d.attach(new TextEncoder().encode('Zelda Quill'), 'zelda-quill.txt', { mimeType: 'text/plain' }); d.addJavaScript('hello', 'app.alert("Zelda Quill")');
+  const js = { S: 'JavaScript', JS: PDFString.of('var who = "Zelda Quill"') };
+  d.catalog.set(N('OpenAction'), ctx.register(ctx.obj(js))); p.node.set(N('AA'), ctx.obj({ O: js }));
+  const field = d.getForm().createTextField('city'); field.setText('Lahore'); field.addToPage(p, { x: 60, y: 420, width: 200, height: 20, font: f }); field.acroField.dict.set(N('AA'), ctx.obj({ K: js }));
+  annot(d, 0, { Subtype: 'Link', Rect: [60, 380, 200, 400], A: { S: 'URI', URI: PDFString.of('https://example.com/') } });
+  annot(d, 1, { Subtype: 'Text', Rect: [300, 700, 320, 720], Contents: PDFString.of('Ask Zelda Quill'), T: PDFString.of('Zelda Quill') }); annot(d, 1, { Subtype: 'Highlight', Rect: [60, 755, 160, 775], QuadPoints: [60, 775, 160, 775, 60, 755, 160, 755], C: [1, 1, 0], Contents: PDFString.of('Zelda Quill') });
+  const item = ctx.nextRef(), root = ctx.register(ctx.obj({ Type: 'Outlines', First: item, Last: item, Count: 1 })); ctx.assign(item, ctx.obj({ Title: PDFString.of('Chapter one'), Parent: root, Dest: [p.ref, 'Fit'] })); d.catalog.set(N('Outlines'), root);
+  await out('luggage.pdf', d);
+}
 await out('damaged.pdf', Buffer.from('%PDF-1.7\nthis is not really a pdf'));
 { const { d, put } = await start(1); put(0, 'Locked page for Zelda Quill', 760); await out('locked.pdf', Buffer.from(await encryptPDF(new Uint8Array(await d.save({ useObjectStreams: false })), 'letmein', { ownerPassword: 'owner', algorithm: 'AES-256' }))); }
 for (let i = 1; i <= 18; i++) { const { d, put } = await start(2); put(0, `Contract ${i} between Zelda Quill and Otto Vane`, 760); put(1, `Contact zelda.quill@example.com, contract ${i}`, 760); await out(`contract-${String(i).padStart(2, '0')}.pdf`, d); }

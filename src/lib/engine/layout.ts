@@ -4,11 +4,12 @@ import { openPdf } from './pdfjs';
 export interface Cell { text: string; x: number; r: number }
 export interface Line { text: string; x: number; r: number; y: number; size: number; bold: boolean; italic: boolean; cells: Cell[]; rtl: boolean }
 export interface PageText { width: number; height: number; lines: Line[] }
-export type Block =
+/** `at` is where the block sits on its page: its sides, the top of its first line and the foot of its last. */
+export type Block = { at?: { x: number; r: number; top: number; bottom: number } } & (
   | { type: 'heading'; level: 1 | 2 | 3; text: string }
   | { type: 'para'; text: string; bold: boolean; italic: boolean; rtl: boolean }
   | { type: 'item'; text: string; ordered: boolean }
-  | { type: 'table'; rows: string[][] };
+  | { type: 'table'; rows: string[][] });
 
 export const NO_TEXT = () =>
   new UserError('This PDF has no text in it, so it’s probably a scan. Run OCR first to make the text readable.', { label: 'OCR PDF', href: '/tools/ocr' });
@@ -116,11 +117,13 @@ export function toBlocks(pages: PageText[]): Block[][] {
     const out: Block[] = [];
     const right = Math.max(0, ...p.lines.map((l) => l.r)), left = Math.min(...p.lines.map((l) => l.x), Infinity);
     let prev: Line | null = null;
+    const place = (b: Block, ...lines: Line[]) => { for (const l of lines) { const a = (b.at ??= { x: l.x, r: l.r, top: l.y - l.size, bottom: l.y }); a.x = Math.min(a.x, l.x); a.r = Math.max(a.r, l.r); a.top = Math.min(a.top, l.y - l.size); a.bottom = Math.max(a.bottom, l.y); } };
     for (let i = 0; i < p.lines.length; i++) {
       let j = i;
       while (p.lines[j]?.cells.length > 1) j++;
       if (j - i >= 2) {
         out.push({ type: 'table', rows: toGrid(p.lines.slice(i, j)) });
+        place(out.at(-1)!, ...p.lines.slice(i, j));
         i = j - 1; prev = null;
         continue;
       }
@@ -136,6 +139,7 @@ export function toBlocks(pages: PageText[]): Block[][] {
       else if (near && last && (last.type === 'para' || last.type === 'item') && (l.rtl ? prev!.x < left + (right - left) * 0.2 : prev!.r > left + (right - left) * 0.8) && (last.type === 'item' || last.bold === l.bold))
         last.text = /[a-z]-$/.test(last.text) && /^[a-z]/.test(text) ? last.text.slice(0, -1) + text : `${last.text} ${text}`;
       else out.push({ type: 'para', text, bold: l.bold, italic: l.italic, rtl: l.rtl });
+      place(out.at(-1)!, l);
       prev = l;
     }
     return out;

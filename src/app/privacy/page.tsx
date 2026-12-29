@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         <li><Link href="/tools/html-to-pdf" className="underline">HTML to PDF</Link> loads pictures and stylesheets from other sites if your HTML links to them.</li>
       </ul>
       <H>Ask AI tools</H>
-      <p>These tools read the text out of your PDF on your device, then send that text through this site’s server to Google Gemini. The PDF file itself isn’t sent. Depending on the tool, your questions, the document’s name and the options you choose go with it.</p>
+      <p>These tools read the text out of your PDF on your device, then send that text through this site’s server to Google Gemini. The PDF file itself isn’t sent. Depending on the tool, your questions, the document’s name and the options you choose go with it. Invoice to Excel can take up to 20 PDFs, and says how many before anything is sent.</p>
       <p className="mt-3">Mittenfold doesn’t save the text or the answers. Google handles what it receives under its own terms, which you can read in the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" className="underline">Gemini API terms</a>. Don’t use these tools for anything you aren’t allowed to share.</p>
       <p className="mt-3">To prevent abuse, the server briefly keeps your IP address in memory to count requests. If something fails, the error message is logged.</p>
       <H>What is stored</H>
