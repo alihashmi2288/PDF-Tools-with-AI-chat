@@ -45,7 +45,7 @@ A new site can't win "merge PDF" or "compress PDF" yet. These are more realistic
 1. Submit `sitemap.xml` in Search Console.
 2. Request indexing for the home page and the six pages above.
 3. Link to the site from GitHub and LinkedIn.
-4. Decide on the name. "PDFKit" is also Apple's framework, a popular JavaScript library and several other products, so people searching the name are unlikely to find this site. Changing it is cheapest now.
+4. Name: changed to Mittenfold on 29 December 2026, because "PDFKit" was already used by Apple and a popular code library.
 5. Consider a custom domain, ideally together with the name decision.
 
 ## 4. Later

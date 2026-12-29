@@ -375,7 +375,7 @@ export const COPY: Record<string, Copy> = {
     meta: 'Ask questions about a PDF and get answers with page numbers you can check. Uses Google Gemini. No account needed.',
     steps: ['Choose a PDF. Its text is sent to Google Gemini.', 'Ask a question, or start with a suggested one, such as a five-point summary.', 'Click a page number in the answer to see where it came from.'],
     notes: ['Answers can be wrong. Use the page numbers to check anything that matters.', 'About 400,000 characters can be read at once. With a longer document, you’re told how much was read.', 'You can ask in your own language, whatever language the PDF is in.'],
-    qa: [['Is my PDF uploaded?', 'The file itself stays on your device. Its text, its name and your questions are sent through this site to Google Gemini. PDFKit doesn’t store them.'], ['Can I chat with a scanned PDF?', 'Run OCR PDF first, so there’s text to read.']],
+    qa: [['Is my PDF uploaded?', 'The file itself stays on your device. Its text, its name and your questions are sent through this site to Google Gemini. Mittenfold doesn’t store them.'], ['Can I chat with a scanned PDF?', 'Run OCR PDF first, so there’s text to read.']],
   },
   workspace: {
     h1: 'Chat with several PDFs at once', title: 'Chat with multiple PDFs using AI, free',

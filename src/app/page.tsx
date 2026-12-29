@@ -12,7 +12,7 @@ export const metadata: Metadata = { alternates: { canonical: '/' } };
 export default function Home() {
   return (
     <>
-      <JsonLd data={{ '@type': 'WebSite', '@id': `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: 'PDFKit', alternateName: new URL(SITE_URL).host, inLanguage: 'en', creator: MAKER }} />
+      <JsonLd data={{ '@type': 'WebSite', '@id': `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: 'Mittenfold', alternateName: new URL(SITE_URL).host, inLanguage: 'en', creator: MAKER }} />
       <section className="grid items-center gap-8 pb-14 pt-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pt-16">
         <div>
           <h1 className="text-[clamp(2.4rem,5.2vw,4rem)] leading-[1.02] tracking-[-.035em]">Free PDF tools that run on your device</h1>

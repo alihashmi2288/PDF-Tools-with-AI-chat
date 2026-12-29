@@ -35,7 +35,7 @@ export async function toPdfA(src: Blob, o: { title: string; author: string }, pr
   const now = new Date(Math.floor(Date.now() / 1000) * 1000);
   const iso = now.toISOString().replace('.000Z', 'Z');
   const title = o.title.trim() || 'Untitled', author = o.author.trim();
-  doc.setTitle(title); doc.setProducer('PDFKit'); doc.setCreator('PDFKit');
+  doc.setTitle(title); doc.setProducer('Mittenfold'); doc.setCreator('Mittenfold');
   doc.setCreationDate(now); doc.setModificationDate(now);
   if (author) doc.setAuthor(author);
   const info = doc.context.lookup(doc.context.trailerInfo.Info) as PDFDict | undefined;
@@ -45,7 +45,7 @@ export async function toPdfA(src: Blob, o: { title: string; author: string }, pr
 <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:xmp="http://ns.adobe.com/xap/1.0/">
 <pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>
 <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${x(title)}</rdf:li></rdf:Alt></dc:title>${author ? `<dc:creator><rdf:Seq><rdf:li>${x(author)}</rdf:li></rdf:Seq></dc:creator>` : ''}
-<pdf:Producer>PDFKit</pdf:Producer><xmp:CreatorTool>PDFKit</xmp:CreatorTool><xmp:CreateDate>${iso}</xmp:CreateDate><xmp:ModifyDate>${iso}</xmp:ModifyDate>
+<pdf:Producer>Mittenfold</pdf:Producer><xmp:CreatorTool>Mittenfold</xmp:CreatorTool><xmp:CreateDate>${iso}</xmp:CreateDate><xmp:ModifyDate>${iso}</xmp:ModifyDate>
 </rdf:Description></rdf:RDF></x:xmpmeta>
 <?xpacket end="w"?>`;
   const ctx = doc.context;

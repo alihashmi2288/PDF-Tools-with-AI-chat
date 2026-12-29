@@ -4,7 +4,7 @@ import { share } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Privacy: what happens to your files',
-  description: 'Most PDFKit tools work on your device and never upload your file. See exactly what the AI tools send, what is stored, and what isn’t.',
+  description: 'Most Mittenfold tools work on your device and never upload your file. See exactly what the AI tools send, what is stored, and what isn’t.',
   alternates: { canonical: '/privacy' }, openGraph: share('/privacy'),
 };
 
@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <div className="max-w-[68ch] py-14 text-lg">
       <h1 className="text-4xl">What happens to your files</h1>
-      <p className="mt-4">Most tools on PDFKit do their work inside your browser. Your file is opened, changed and saved on your own device, and it isn’t uploaded. The six Ask AI tools are the exception, because they need Google Gemini to answer.</p>
+      <p className="mt-4">Most tools on Mittenfold do their work inside your browser. Your file is opened, changed and saved on your own device, and it isn’t uploaded. The six Ask AI tools are the exception, because they need Google Gemini to answer.</p>
       <H>Tools that work on your device</H>
       <p>Everything outside the Ask AI group works this way, including merging, compressing, editing, signing, redacting and converting. Your document isn’t sent to this site or to anyone else. Passwords you type stay on your device too.</p>
       <p className="mt-3">Two of these tools can download something, though neither sends your document:</p>
@@ -24,7 +24,7 @@ export default function PrivacyPage() {
       </ul>
       <H>Ask AI tools</H>
       <p>These tools read the text out of your PDF on your device, then send that text through this site’s server to Google Gemini. The PDF file itself isn’t sent. Depending on the tool, your questions, the document’s name and the options you choose go with it.</p>
-      <p className="mt-3">PDFKit doesn’t save the text or the answers. Google handles what it receives under its own terms, which you can read in the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" className="underline">Gemini API terms</a>. Don’t use these tools for anything you aren’t allowed to share.</p>
+      <p className="mt-3">Mittenfold doesn’t save the text or the answers. Google handles what it receives under its own terms, which you can read in the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" className="underline">Gemini API terms</a>. Don’t use these tools for anything you aren’t allowed to share.</p>
       <p className="mt-3">To prevent abuse, the server briefly keeps your IP address in memory to count requests. If something fails, the error message is logged.</p>
       <H>What is stored</H>
       <ul className="grid list-disc gap-2 pl-6">

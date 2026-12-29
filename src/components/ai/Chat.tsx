@@ -59,7 +59,7 @@ export function Chat({ many }: { many?: boolean }) {
   const [onCite] = useState(() => (p: number, n?: string) => cite.current(p, n));
   const reset = () => { stop.current?.abort(); setFiles([]); setMsgs([]); setError(null); setAt(0); setBusy(false); };
 
-  if (!files.length) return <FileDrop exts={['pdf']} multiple={many} onFiles={(f) => { setMsgs([]); setFiles(f); }}><p className="max-w-[46ch] text-soft">The text of {many ? 'these documents' : 'this document'} is sent to Google Gemini to answer your questions. PDFKit doesn’t store it.</p></FileDrop>;
+  if (!files.length) return <FileDrop exts={['pdf']} multiple={many} onFiles={(f) => { setMsgs([]); setFiles(f); }}><p className="max-w-[46ch] text-soft">The text of {many ? 'these documents' : 'this document'} is sent to Google Gemini to answer your questions. Mittenfold doesn’t store it.</p></FileDrop>;
   const shown = docs[Math.min(at, docs.length - 1)];
   return (
     <div>

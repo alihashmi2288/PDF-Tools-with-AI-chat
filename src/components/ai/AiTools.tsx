@@ -6,7 +6,7 @@ import { ask, cutNote, textOf } from '@/lib/ai-client';
 import { FileDrop } from '@/components/tool/FileDrop';
 import { CopyButton, FileBar, Problem, Working, download, useFiles, useJob } from '@/components/tool/common';
 
-const Notice = () => <p className="max-w-[46ch] text-soft">The document’s text is sent to Google Gemini. PDFKit doesn’t store it.</p>;
+const Notice = () => <p className="max-w-[46ch] text-soft">The document’s text is sent to Google Gemini. Mittenfold doesn’t store it.</p>;
 const Seg = <T extends string>({ name, label, value, set, options }: { name: string; label: string; value: T; set: (v: T) => void; options: [T, string][] }) => (
   <fieldset><legend className="mb-1.5 font-semibold">{label}</legend><div className="seg">{options.map(([v, n]) => <label key={v}><input type="radio" name={name} checked={value === v} onChange={() => set(v)} /><span>{n}</span></label>)}</div></fieldset>
 );

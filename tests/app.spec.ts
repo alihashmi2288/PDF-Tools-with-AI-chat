@@ -7,7 +7,7 @@ for (const c of CATEGORIES)
     test.setTimeout(150_000);
     for (const t of TOOLS.filter((x) => x.cat === c.id)) {
       const r = await page.goto(toolPath(t), { waitUntil: 'domcontentloaded' }); expect(r!.status(), t.slug).toBe(200);
-      await expect(page.locator('h1'), t.slug).toHaveText(COPY[t.slug].h1); expect(await page.title(), t.slug).toBe(`${COPY[t.slug].title} | PDFKit`);
+      await expect(page.locator('h1'), t.slug).toHaveText(COPY[t.slug].h1); expect(await page.title(), t.slug).toBe(`${COPY[t.slug].title} | Mittenfold`);
       await expect(page.locator('main [aria-busy]'), t.slug).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), t.slug).toBeLessThanOrEqual(0);
     }

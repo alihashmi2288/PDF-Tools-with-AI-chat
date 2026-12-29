@@ -116,7 +116,7 @@ export function Results({ result, slug, onBack, onReset }: { result: Result; slu
         {warn && <p className="note">{warn}</p>}
         <div className="flex flex-wrap gap-3">
           {outputs.length === 1 ? <button className="btn btn-main min-h-12 px-6 text-base" onClick={() => download(first)}><Download />Download</button>
-            : outputs.length > 1 && <button className="btn btn-main min-h-12 px-6 text-base" disabled={all} onClick={async () => { setAll(true); try { download(await zip(outputs, `pdfkit-${slug}.zip`)); } finally { setAll(false); } }}><Package />{all ? 'Packing' : 'Download all as a ZIP'}</button>}
+            : outputs.length > 1 && <button className="btn btn-main min-h-12 px-6 text-base" disabled={all} onClick={async () => { setAll(true); try { download(await zip(outputs, `mittenfold-${slug}.zip`)); } finally { setAll(false); } }}><Package />{all ? 'Packing' : 'Download all as a ZIP'}</button>}
           {onBack && <button className="btn min-h-12" onClick={onBack}>Change options</button>}
           <button className="btn btn-quiet min-h-12" onClick={onReset}>Start over</button>
         </div>

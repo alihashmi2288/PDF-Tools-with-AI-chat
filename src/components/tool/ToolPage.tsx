@@ -21,7 +21,7 @@ export function ToolPage({ tool }: { tool: Tool }) {
   return (
     <>
       <JsonLd data={{ '@graph': [
-        { '@type': 'WebApplication', '@id': `${url}#app`, name: `PDFKit ${tool.name}`, description: meta, url, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, creator: MAKER },
+        { '@type': 'WebApplication', '@id': `${url}#app`, name: `Mittenfold ${tool.name}`, description: meta, url, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, creator: MAKER },
         { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'PDF tools', item: `${SITE_URL}/` }, { '@type': 'ListItem', position: 2, name: tool.name, item: url }] },
       ] }} />
       <div className="pb-6 pt-6">
@@ -29,7 +29,7 @@ export function ToolPage({ tool }: { tool: Tool }) {
         <h1 className="text-3xl sm:text-4xl">{h1}</h1>
         <p className="mt-2 max-w-[60ch] text-lg text-soft">{tool.desc} {tool.cat === 'ai' ? 'The document’s text is sent to Google Gemini.' : 'Your file stays on your device.'}</p>
       </div>
-      <noscript><p className="note mb-4">PDFKit works inside your browser, so it needs JavaScript turned on.</p></noscript>
+      <noscript><p className="note mb-4">Mittenfold works inside your browser, so it needs JavaScript turned on.</p></noscript>
       <ToolClient slug={tool.slug} />
       <div className="mt-16 grid gap-x-14 gap-y-10 border-t border-line pt-8 lg:grid-cols-2">
         <section><h2 className="mb-3 text-xl">How to {h1[0].toLowerCase() + h1.slice(1)}</h2><ol className="grid max-w-[62ch] list-decimal gap-2 pl-5 marker:font-semibold">{steps.map((s) => <li key={s}>{s}</li>)}</ol></section>
