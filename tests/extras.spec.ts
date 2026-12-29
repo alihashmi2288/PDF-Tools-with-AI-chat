@@ -61,9 +61,11 @@ test.describe('many invoices', () => {
     x = await sheets(page); expect(x.rows[1]).toHaveLength(7); await nav.getByRole('button').nth(0).click(); await expect(page.getByLabel('Supplier')).toHaveValue('Fixed name');
   });
   test('stops at twenty, and Cancel sends no more', async ({ page }) => {
-    const sent = await answer(page, async (r, n) => { await new Promise((ok) => setTimeout(ok, 700)); await r.fulfill({ json: reply(n) }).catch(() => {}); });
+    // The second answer is held back until Cancel has been pressed, so a slow computer can't miss the moment.
+    let release = () => {}; const cancelled = new Promise<void>((ok) => { release = ok; });
+    const sent = await answer(page, async (r, n) => { if (n >= 2) await cancelled; await r.fulfill({ json: reply(n) }).catch(() => {}); });
     await page.goto('/tools/invoice-extractor'); const buffer = await import('node:fs').then((f) => f.readFileSync(fx('second.pdf'))); await page.getByTestId('file').first().setInputFiles(Array.from({ length: 23 }, (_, i) => ({ name: `inv-${i + 1}.pdf`, mimeType: 'application/pdf', buffer })));
-    await expect(page.getByText('the other 3 were left out')).toBeVisible(); await page.getByRole('button', { name: 'Read 20 invoices' }).click(); await expect.poll(sent).toBe(2); await page.getByRole('button', { name: 'Cancel' }).click(); await page.waitForTimeout(2500); expect(sent()).toBeLessThanOrEqual(3); await expect(page.getByRole('button', { name: 'Read 20 invoices' })).toBeVisible();
+    await expect(page.getByText('the other 3 were left out')).toBeVisible(); await page.getByRole('button', { name: 'Read 20 invoices' }).click(); await expect.poll(sent).toBe(2); await page.getByRole('button', { name: 'Cancel' }).click(); release(); await page.waitForTimeout(2500); expect(sent()).toBe(2); await expect(page.getByRole('button', { name: 'Read 20 invoices' })).toBeVisible();
   });
   test('one invoice still works as before', async ({ page }) => {
     await answer(page, (r, n) => r.fulfill({ json: reply(n) })); await open(page, 'invoice-extractor', 'report.pdf'); await expect(page.getByText('The text of this 1 invoice will be sent to Google Gemini.')).toBeVisible(); await page.getByRole('button', { name: 'Read this invoice' }).click(); await expect(page.getByLabel('Supplier')).toHaveValue('Maker 1');
