@@ -10,7 +10,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint src",
-    "fixtures": "node tests/make-fixtures.mjs",
+    "fixtures": "node tests/make-fixtures.mjs && node tests/make-redact-fixtures.mjs",
     "pretest": "npm run fixtures",
     "test": "playwright test"
   },

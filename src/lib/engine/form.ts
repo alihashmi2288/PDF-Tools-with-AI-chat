@@ -8,7 +8,7 @@ export interface FormField {
 }
 type Doc = Awaited<ReturnType<typeof loadPdf>>;
 
-const placesOf = (doc: Doc, field: ReturnType<ReturnType<Doc['getForm']>['getFields']>[number]) => {
+export const fieldPlaces = (doc: Doc, field: ReturnType<ReturnType<Doc['getForm']>['getFields']>[number]) => {
   const pages = doc.getPages(), out: FormField['places'] = [];
   const names = field instanceof PDFRadioGroup ? field.getOptions() : [];
   field.acroField.getWidgets().forEach((w, i) => {
@@ -30,7 +30,7 @@ export async function readForm(src: Blob): Promise<FormField[]> {
     if (f instanceof PDFButton || f instanceof PDFSignature) return [];
     const name = f.getName(), tip = f.acroField.dict.lookup(PDFName.of('TU'));
     const label = (tip as { decodeText?: () => string } | undefined)?.decodeText?.() || name.split('.').pop()!.replace(/\[\d+\]/g, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
-    const base = { name, label, readOnly: f.isReadOnly(), places: placesOf(doc, f) };
+    const base = { name, label, readOnly: f.isReadOnly(), places: fieldPlaces(doc, f) };
     if (f instanceof PDFTextField) { let value = ''; try { value = f.getText() ?? ''; } catch { /* rich text */ } return [{ ...base, type: 'text', value, multiline: f.isMultiline(), max: f.getMaxLength() }]; }
     if (f instanceof PDFCheckBox) return [{ ...base, type: 'check', value: f.isChecked() }];
     if (f instanceof PDFRadioGroup) return [{ ...base, type: 'radio', value: f.getSelected() ?? '', options: f.getOptions() }];
@@ -52,7 +52,7 @@ export async function fillForm(src: Blob, vals: Record<string, string | boolean 
       if ((now ?? '') === text) continue;
       if (text && !encodable(font, text.replace(/\n/g, ' '))) {
         // The built-in form font can't show this script, so it is drawn onto the page instead.
-        drawn.push({ text, places: placesOf(doc, f), multiline: f.isMultiline() });
+        drawn.push({ text, places: fieldPlaces(doc, f), multiline: f.isMultiline() });
         f.setText('');
       } else f.setText(text || undefined);
     } else if (f instanceof PDFCheckBox) { if (v) f.check(); else f.uncheck(); }

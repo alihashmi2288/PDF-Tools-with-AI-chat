@@ -220,17 +220,13 @@ export async function nUp(src: Src, perSheet: number | 'booklet', border: boolea
 
 export async function mapRaster(
   src: Src, dpi: number, edit: (ctx: CanvasRenderingContext2D, pageIndex: number) => void,
-  opts: { format?: 'jpeg' | 'png'; quality?: number; pages?: Set<number>; base?: PDFDocument } = {}, progress?: Progress,
+  opts: { format?: 'jpeg' | 'png'; quality?: number } = {}, progress?: Progress,
 ) {
   const pdf = await openPdf(src);
   const out = await PDFDocument.create();
   const total = pdf.numPages;
-  const keep = opts.base && opts.pages ? opts.base.getPageIndices().filter((i) => !opts.pages!.has(i)) : [];
-  const kept = keep.length ? await out.copyPages(opts.base!, keep) : [];
   for (let i = 0; i < total; i++) {
     progress?.(i / total, `Page ${i + 1} of ${total}`);
-    const k = keep.indexOf(i);
-    if (k >= 0) { out.addPage(kept[k]); continue; }
     const page = await pdf.getPage(i + 1);
     const canvas = await renderPage(page, dpi / 72);
     edit(canvas.getContext('2d', { willReadFrequently: true })!, i);
@@ -244,7 +240,6 @@ export async function mapRaster(
     await breathe();
   }
   await pdf.destroy();
-  if (kept.length) dropStrays(out);
   return out;
 }
 
@@ -259,25 +254,6 @@ export async function grayscale(src: Src, mode: string, threshold: number, progr
     }
     ctx.putImageData(img, 0, 0);
   }, { format: mono ? 'png' : 'jpeg', quality: 0.85 }, progress);
-  return out.save();
-}
-
-export interface Box { page: number; x: number; y: number; w: number; h: number }
-
-/**
- * True redaction: any page with a box is replaced by an image with the area painted out,
- * so the text and pictures underneath no longer exist in the file. Building a new document
- * also leaves behind the original's metadata, bookmarks, attachments and edit history.
- */
-export async function redact(src: Src, boxes: Box[], color: string, progress?: Progress) {
-  if (!boxes.length) throw new UserError('Mark at least one area to redact.');
-  const base = await loadPdf(src);
-  const out = await mapRaster(src, 200, (ctx, i) => {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = color;
-    const { width: W, height: H } = ctx.canvas;
-    for (const b of boxes) if (b.page === i) ctx.fillRect(Math.floor(b.x * W), Math.floor(b.y * H), Math.ceil(b.w * W) + 1, Math.ceil(b.h * H) + 1);
-  }, { pages: new Set(boxes.map((b) => b.page)), base, quality: 0.9 }, progress);
   return out.save();
 }
 
@@ -312,7 +288,7 @@ export async function flatten(src: Src) {
   return { bytes: await doc.save(), count };
 }
 
-function drawAppearance(doc: PDFDocument, page: PDFPage, a: PDFDict) {
+export function drawAppearance(doc: PDFDocument, page: PDFPage, a: PDFDict) {
   const flags = Number(a.get(PDFName.of('F'))?.toString() ?? 0);
   if (flags & 2) return; // hidden
   let n = a.lookupMaybe(PDFName.of('AP'), PDFDict)?.get(PDFName.of('N'));
@@ -408,7 +384,7 @@ export function dropUnreachable(doc: PDFDocument) {
  * brings its relatives from other pages. This deletes whatever isn't part of the pages kept, so content someone
  * removed or redacted can't stay hidden in the file.
  */
-function dropStrays(doc: PDFDocument) {
+export function dropStrays(doc: PDFDocument) {
   const N = PDFName.of, ctx = doc.context, pages = doc.getPages();
   const dict = (o: unknown) => { const d = o instanceof PDFRef ? ctx.lookup(o) : o; return d instanceof PDFDict ? d : undefined; };
   // Kept: the page tree, each page's own annotations, and the form fields those belong to.

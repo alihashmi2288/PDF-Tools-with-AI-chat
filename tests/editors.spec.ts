@@ -35,7 +35,7 @@ test('every drawing tool, undo, redo, move and delete', async ({ page }) => {
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await spot(page, 0.35, y - 0.035); const before = (await page.getByTestId('item-cover').boundingBox())!;
   await drag(page, [0.35, y - 0.035], [0.55, y + 0.05]);
-  expect((await page.getByTestId('item-cover').boundingBox())!.x).toBeGreaterThan(before.x + 50);
+  await expect.poll(async () => (await page.getByTestId('item-cover').boundingBox())!.x).toBeGreaterThan(before.x + 50);
   await page.keyboard.press('Delete'); await expect(page.getByTestId('item-cover')).toHaveCount(0);
   await run(page, 'Save PDF'); expect(await pages((await save(page)).bytes)).toBe(6);
 });

@@ -37,6 +37,11 @@ test('redact with a finger, and still scroll to the other pages', async ({ page 
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y + 50); await expect(page.getByTestId('box')).toHaveCount(1);
   await run(page, 'Redact PDF'); expect((await texts((await save(page)).bytes))[0]).toBe('');
 });
+test('a mark shows its remove button only when it is tapped', async ({ page }) => {
+  await open(page, 'redact', 'report.pdf'); await expect(page.locator('[data-page="0"] canvas')).toBeVisible(); await page.getByRole('button', { name: 'Email addresses' }).tap(); await expect(page.getByTestId('box')).toHaveCount(6);
+  const box = page.getByTestId('box').first(), x = box.getByRole('button'); await expect(x).toHaveCSS('opacity', '0');
+  await box.tap(); await expect(x).toHaveCSS('opacity', '1'); await expect(page.getByTestId('box')).toHaveCount(6); await x.tap(); await expect(page.getByTestId('box')).toHaveCount(5);
+});
 test('crop with a finger', async ({ page }) => {
   await open(page, 'crop', 'report.pdf'); await expect(page.getByTestId('crop')).toBeVisible();
   await swipe(page, page.getByTestId('crop').locator('span.grid').first(), [0.5, 0.5], [2, 2.5]);

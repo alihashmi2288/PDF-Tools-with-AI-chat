@@ -5,7 +5,8 @@ const loading = () => <div aria-busy className="sheet lift min-h-72" />;
 const Simple = dynamic(() => import('./SimpleTool'), { ssr: false, loading });
 const Pages = dynamic(() => import('./PagesTool'), { ssr: false, loading });
 const Edit = dynamic(() => import('./EditTool'), { ssr: false, loading });
-const Area = dynamic(() => import('./AreaTool'), { ssr: false, loading });
+const Crop = dynamic(() => import('./CropTool'), { ssr: false, loading });
+const Redact = dynamic(() => import('./RedactTool'), { ssr: false, loading });
 const Compare = dynamic(() => import('./CompareTool'), { ssr: false, loading });
 const Reader = dynamic(() => import('./ReaderTool'), { ssr: false, loading });
 const Chapters = dynamic(() => import('./MoreTools').then((m) => m.ChaptersTool), { ssr: false, loading });
@@ -20,7 +21,8 @@ export function ToolClient({ slug }: { slug: string }) {
   switch (slug) {
     case 'organize': case 'extract-pages': case 'delete-pages': case 'rearrange-pages': case 'rotate': return <Pages key={slug} slug={slug} />;
     case 'edit': case 'sign': return <Edit key={slug} slug={slug} />;
-    case 'crop': case 'redact': return <Area key={slug} slug={slug} />;
+    case 'crop': return <Crop />;
+    case 'redact': return <Redact />;
     case 'compare': return <Compare />;
     case 'view': return <Reader />;
     case 'split-by-bookmarks': return <Chapters slug={slug} />;

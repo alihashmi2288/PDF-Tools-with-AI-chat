@@ -17,9 +17,10 @@ export default function PrivacyPage() {
       <p className="mt-4">Most tools on Mittenfold do their work inside your browser. Your file is opened, changed and saved on your own device, and it isn’t uploaded. The six Ask AI tools are the exception, because they need Google Gemini to answer.</p>
       <H>Tools that work on your device</H>
       <p>Everything outside the Ask AI group works this way, including merging, compressing, editing, signing, redacting and converting. Your document isn’t sent to this site or to anyone else. Passwords you type stay on your device too.</p>
-      <p className="mt-3">Two of these tools can download something, though neither sends your document:</p>
+      <p className="mt-3">Three of these tools can download something, though none of them sends your document:</p>
       <ul className="mt-3 grid list-disc gap-2 pl-6">
         <li><Link href="/tools/ocr" className="underline">OCR</Link> downloads language data from jsDelivr, a public file host, the first time you use a language.</li>
+        <li><Link href="/tools/redact" className="underline">Redact PDF</Link> downloads the same language data, but only if you ask it to make the text searchable.</li>
         <li><Link href="/tools/html-to-pdf" className="underline">HTML to PDF</Link> loads pictures and stylesheets from other sites if your HTML links to them.</li>
       </ul>
       <H>Ask AI tools</H>
@@ -28,7 +29,7 @@ export default function PrivacyPage() {
       <p className="mt-3">To prevent abuse, the server briefly keeps your IP address in memory to count requests. If something fails, the error message is logged.</p>
       <H>What is stored</H>
       <ul className="grid list-disc gap-2 pl-6">
-        <li>Your browser keeps your light or dark setting, the site’s own files so tools open faster, and any OCR language data. Clearing this site’s data in your browser removes them.</li>
+        <li>Your browser keeps your light or dark setting, the site’s own files so tools open faster and can work without a connection, and any OCR language data. Clearing this site’s data in your browser removes them.</li>
         <li>Your documents are never kept in that storage. They’re gone when you close the page.</li>
         <li>There are no accounts, no adverts and no analytics scripts.</li>
       </ul>

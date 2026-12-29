@@ -2,8 +2,8 @@ import { PDFDocument } from 'pdf-lib';
 import { Progress, UserError, embedAnyImage, inVisualSpace, loadPdf } from './core';
 import { openPdf, renderPage } from './pdfjs';
 
-/** Recognises text and lays it, invisibly, over the original pages, so the look and quality don't change. */
-export async function ocr(file: File, langs: string[], progress?: Progress) {
+/** Recognises text and lays it, invisibly, over the original pages, so the look and quality don't change. `only` limits it to some pages. */
+export async function ocr(file: File, langs: string[], progress?: Progress, only?: Set<number>) {
   const { createWorker } = await import('tesseract.js');
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
   let doc: PDFDocument, source: Blob | Uint8Array = file;
@@ -34,6 +34,7 @@ export async function ocr(file: File, langs: string[], progress?: Progress) {
     const texts: string[] = [];
     let confidence = 0;
     for (; page < total; page++) {
+      if (only && !only.has(page)) { texts.push(''); continue; }
       const p = await pdf.getPage(page + 1), v = p.getViewport({ scale: 1 });
       const canvas = await renderPage(p, Math.min(4, 3000 / Math.max(v.width, v.height)));
       const { data } = await worker.recognize(canvas, { pdfTextOnly: true }, { text: true, pdf: true });
@@ -47,7 +48,7 @@ export async function ocr(file: File, langs: string[], progress?: Progress) {
       }
     }
     await pdf.destroy();
-    if (!texts.some(Boolean)) throw new UserError('No readable text was found. Check that the right language is selected and the scan is sharp and upright.');
+    if (!only && !texts.some(Boolean)) throw new UserError('No readable text was found. Check that the right language is selected and the scan is sharp and upright.');
     return { bytes: await doc.save(), text: texts.map((t, i) => (total > 1 ? `--- Page ${i + 1} ---\n\n${t}` : t)).join('\n\n'), confidence: confidence / total };
   } finally {
     await worker.terminate();
