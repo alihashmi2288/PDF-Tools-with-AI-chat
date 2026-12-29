@@ -76,10 +76,10 @@ test.describe('removing', () => {
     await page.getByRole('button', { name: 'Remove mark 2 on page 1' }).focus(); await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Redact PDF' }).click(); await page.getByRole('button', { name: /I meant to/ }).click(); await expect(page.getByTestId('result')).toContainText('except for the words you chose to leave');
   });
-  test('areas hidden under a comment box are not uncovered', async ({ page }) => {
-    await load(page, 'boxed.pdf'); await expect(page.getByText('2 marked')).toBeVisible(); await expect(page.getByText('This PDF had 2 areas covered')).toBeVisible();
-    // Page 2 has its box drawn on the page itself, so it isn't marked: the final check has to notice the name under it.
-    await page.getByRole('button', { name: 'Redact PDF' }).click(); await page.getByRole('button', { name: 'Mark it too' }).click(); await run(page, 'Redact PDF'); await clean((await save(page)).bytes);
+  test('words under boxes that were already there are marked, and go for good', async ({ page }) => {
+    // A comment box, a box drawn on the page itself, and dark highlighting.
+    await load(page, 'boxed.pdf'); await expect(page.getByText('3 marked')).toBeVisible(); await expect(page.getByText('This PDF already had 3 areas blacked out')).toBeVisible();
+    await run(page, 'Redact PDF'); await clean((await save(page)).bytes);
   });
 });
 

@@ -83,7 +83,7 @@ export function RedactEditor({ doc, setMarks, options, setOptions, left, disable
       </div>
       <div className="sheet grid content-start gap-5 self-start p-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
         {ready.found.signed && <p className="note"><strong>This PDF is digitally signed.</strong> Redacting it makes that signature invalid.</p>}
-        {ready.covered.length > 0 && <p className="note">This PDF had {plural(ready.covered.length, 'area')} covered by a comment box, with the content still underneath. {ready.covered.length === 1 ? 'It’s' : 'They’re'} marked for you.</p>}
+        {ready.covered.length > 0 && <p className="note">This PDF already had {plural(ready.covered.length, 'area')} blacked out, with the content still underneath. {ready.covered.length === 1 ? 'It’s' : 'They’re'} marked for you.</p>}
         {scans.length > 0 && <div className="note"><p>{scans.length === n ? 'This PDF has' : `Page${scans.length === 1 ? '' : 's'} ${scans.slice(0, 8).join(', ')}${scans.length > 8 ? ' and more' : ''} ${scans.length === 1 ? 'has' : 'have'}`} no readable text, so the search can’t see it. It’s probably a scan. Mark it by hand, or run OCR first.</p><button className="btn btn-sm mt-2" onClick={() => send([file], '/tools/ocr')}>Run OCR</button></div>}
         <p>Drag over anything private, or let the search mark it for you. Click or tap a mark to remove it.</p>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) find([{ word: q.trim() }], `“${q.trim()}”`); }}>

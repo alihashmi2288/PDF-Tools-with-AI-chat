@@ -17,8 +17,16 @@ export interface Letter {
   /** Left, top, right, bottom of the letter's body, without any allowance. */
   core: [number, number, number, number];
   line: number;
+  /** When it is drawn, counting from the start of the page, and whether it's drawn invisibly, as OCR text is. */
+  n?: number; ghost?: boolean;
 }
-export interface PageLetters { width: number; height: number; letters: Letter[]; lines: Letter[][]; flows?: Flow[] }
+/** Something drawn on a page: when, and where (left, top, right, bottom, in points). */
+export interface Drawn { n: number; box: [number, number, number, number] }
+export interface PageLetters {
+  width: number; height: number; letters: Letter[]; lines: Letter[][]; flows?: Flow[];
+  /** Solid dark boxes, and pictures. */
+  boxes?: Drawn[]; pictures?: Drawn[];
+}
 
 type M = number[];
 const mul = (m: M, n: M): M => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
@@ -26,7 +34,7 @@ const at = (m: M, x: number, y: number) => [m[0] * x + m[2] * y + m[4], m[1] * x
 const bounds = (p: number[][]): [number, number, number, number] => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))];
 const between = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-const START = { font: null as any, fm: [0.001, 0, 0, 0.001, 0, 0] as M, size: 0, flip: 1, cs: 0, ws: 0, hs: 1, rise: 0, lead: 0 };
+const START = { font: null as any, fm: [0.001, 0, 0, 0.001, 0, 0] as M, size: 0, flip: 1, cs: 0, ws: 0, hs: 1, rise: 0, lead: 0, mode: 0, light: 0, alpha: 1 };
 
 /**
  * Follows the page's own drawing instructions, so every letter's place is the real one. Working places out from the
@@ -41,7 +49,11 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
     return fonts.get(id);
   };
   let ctm: M = vp.transform, s = { ...START }, tm: M = [1, 0, 0, 1, 0, 0], x = 0, y = 0, lx = 0, ly = 0;
-  const stack: [M, typeof s][] = [], letters: Letter[] = [];
+  const stack: [M, typeof s][] = [], letters: Letter[] = [], boxes: Drawn[] = [], pictures: Drawn[] = [];
+  let now = 0, path: M | null = null;
+  const area = (m: M, x0: number, y0: number, x1: number, y1: number) => bounds([[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([p, q]) => at(m, p, q)));
+  // The outline of a simple shape is all that's needed to know what it covers.
+  const fill = () => { if (path?.every(Number.isFinite) && s.light < 0.35 && s.alpha > 0.7) { const box = area(ctm, path[0], path[1], path[2], path[3]); if (box[2] - box[0] > 4 && box[3] - box[1] > 4) boxes.push({ n: now, box }); } path = null; };
   const setFont = async (id: string, size: number) => { const font = await fontOf(id); s = { ...s, font, fm: font?.fontMatrix ?? START.fm, size: Math.abs(size), flip: size < 0 ? -1 : 1 }; };
   const move = (dx: number, dy: number) => { x = lx += dx; y = ly += dy; };
   const show = (glyphs: any[]) => {
@@ -62,7 +74,7 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
         : [[pen - pad, lo], [pen + w + pad, lo], [pen - pad, hi], [pen + w + pad, hi]].map(([p, q]) => at(m, p * hs, q * flip));
       const [p0, p1] = font.vertical ? [at(m, 0, -pen), at(m, 0, -pen - w)] : [at(m, pen * hs, 0), at(m, (pen + w) * hs, 0)];
       const a = p0[0] * cos + p0[1] * sin, b = p1[0] * cos + p1[1] * sin, c = (g.unicode ?? '').normalize('NFKC');
-      if (c) letters.push({ c: c.trim() ? c : ' ', a0: Math.min(a, b), a1: Math.max(a, b), v: p0[1] * cos - p0[0] * sin, size: em, dir, line: -1,
+      if (c) letters.push({ c: c.trim() ? c : ' ', a0: Math.min(a, b), a1: Math.max(a, b), v: p0[1] * cos - p0[0] * sin, size: em, dir, line: -1, n: now, ghost: s.mode === 3 || s.mode === 7,
         // Italic and swash letters reach past their own width, so the box is a little wider and taller than the letter.
         box: bounds(quad(-(desc + 0.06) * size, (asc + 0.06) * size, size * 0.12)), core: bounds(quad(0, size * 0.62)) });
       pen += w + (font.vertical ? -gap : gap);
@@ -71,6 +83,7 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
   };
   for (let i = 0; i < fnArray.length; i++) {
     const a: any = argsArray[i];
+    now = i;
     switch (fnArray[i]) {
       case OPS.save: stack.push([ctm, s]); break;
       case OPS.restore: { const p = stack.pop(); if (p) [ctm, s] = p; break; }
@@ -84,7 +97,14 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
       case OPS.setLeading: s = { ...s, lead: -a[0] }; break;
       case OPS.nextLine: move(0, s.lead); break;
       case OPS.setFont: await setFont(a[0], a[1]); break;
-      case OPS.setGState: for (const [k, v] of a[0]) if (k === 'Font') await setFont(v[0], v[1]); break;
+      case OPS.setGState: for (const [k, v] of a[0]) if (k === 'Font') await setFont(v[0], v[1]); else if (k === 'ca') s = { ...s, alpha: v }; break;
+      case OPS.setTextRenderingMode: s = { ...s, mode: a[0] }; break;
+      case OPS.setFillRGBColor: s = { ...s, light: (0.3 * a[0] + 0.59 * a[1] + 0.11 * a[2]) / 255 }; break;
+      case OPS.setFillColorN: case OPS.setFillTransparent: s = { ...s, light: 1 }; break; // a pattern
+      case OPS.constructPath: path = a[0].length <= 6 ? a[2] : null; break;
+      case OPS.fill: case OPS.eoFill: case OPS.fillStroke: case OPS.eoFillStroke: case OPS.closeFillStroke: case OPS.closeEOFillStroke: fill(); break;
+      case OPS.stroke: case OPS.closeStroke: case OPS.endPath: path = null; break;
+      case OPS.paintImageXObject: case OPS.paintInlineImageXObject: case OPS.paintImageMaskXObject: pictures.push({ n: i, box: area(ctm, 0, 0, 1, 1) }); break;
       case OPS.setCharSpacing: s = { ...s, cs: a[0] }; break;
       case OPS.setWordSpacing: s = { ...s, ws: a[0] }; break;
       case OPS.setHScale: s = { ...s, hs: a[0] / 100 }; break;
@@ -94,7 +114,7 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
       case OPS.nextLineSetSpacingShowText: s = { ...s, ws: a[0], cs: a[1] }; move(0, s.lead); show(a[2]); break;
     }
   }
-  return arrange({ width: vp.width, height: vp.height, letters, lines: [] });
+  return arrange({ width: vp.width, height: vp.height, letters, lines: [], boxes, pictures });
 }
 
 export async function readLetters(src: Blob | Uint8Array, progress?: Progress, only?: Set<number>): Promise<PageLetters[]> {
@@ -258,6 +278,30 @@ export function boxesFor(p: PageLetters, h: Hit): Box[] {
     return x1 > x0 && y1 > y0 ? [{ page: h.page, x: x0 / p.width, y: y0 / p.height, w: (x1 - x0) / p.width, h: (y1 - y0) / p.height }] : [];
   });
 }
+
+/** Runs of letters that pass a test, line by line. Runs with fewer than `least` letters or digits are left out. */
+export function runsOf(p: PageLetters, page: number, test: (l: Letter) => boolean, least = 3): Hit[] {
+  const out: Hit[] = [];
+  for (const line of p.lines) {
+    let run: Letter[] = [], text = '';
+    const flush = () => { const t = text.trim().replace(/\s+/g, ' '); if ((t.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= least) out.push({ page, text: t, letters: run.filter((l) => l.c !== ' ') }); run = []; text = ''; };
+    for (const l of line) {
+      if (l.c === ' ') { if (run.length) { run.push(l); text += ' '; } continue; }
+      if (!test(l)) { flush(); continue; }
+      const last = run.at(-1);
+      if (last && last.c !== ' ' && gapOf(last, l) > l.size * 0.17) text += ' ';
+      run.push(l); text += l.c;
+    }
+    flush();
+  }
+  return out;
+}
+
+const share = (l: Letter, b: Drawn['box']) => { const [x0, y0, x1, y1] = l.core; return (Math.max(0, Math.min(x1, b[2]) - Math.max(x0, b[0])) * Math.max(0, Math.min(y1, b[3]) - Math.max(y0, b[1]))) / Math.max(0.01, (x1 - x0) * (y1 - y0)); };
+/** True when a dark box was drawn over the letter later on. */
+export const boxedOver = (p: PageLetters, l: Letter) => !!p.boxes?.some((b) => b.n > (l.n ?? Infinity) && share(l, b.box) > 0.7);
+/** True when a picture lies where the letter is. */
+export const onPicture = (p: PageLetters, l: Letter) => !!p.pictures?.some((b) => share(l, b.box) > 0.7);
 
 /** True when the letter is drawn outside what the page shows. */
 export const offPage = (p: PageLetters, l: Letter) => l.core[2] <= 0.5 || l.core[3] <= 0.5 || l.core[0] >= p.width - 0.5 || l.core[1] >= p.height - 0.5;

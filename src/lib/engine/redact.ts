@@ -2,7 +2,7 @@ import { PDFArray, PDFCheckBox, PDFDict, PDFDocument, PDFDropdown, PDFHexString,
 import { Progress, UserError, breathe, canvasBlob, encodable, getFont, inVisualSpace, loadPdf, prepareText } from './core';
 import { fieldPlaces } from './form';
 import { Hidden, dictOf, inventory, look, nameOf, reach, stripPage, unseenText } from './hidden';
-import { Box, Letter, PageLetters, arrange, boxesFor, fold, hiddenShare, offPage, readLetters, search, wordFinder } from './letters';
+import { Box, Letter, PageLetters, arrange, boxedOver, boxesFor, fold, hiddenShare, offPage, readLetters, runsOf, search, wordFinder } from './letters';
 import { drawAppearance, dropStrays } from './pages';
 import { PATTERNS } from './patterns';
 import { openPdf, renderPage } from './pdfjs';
@@ -19,7 +19,7 @@ export interface Ready {
   /** The document with its form entries turned into page text and its comments taken off. */
   file: File;
   found: Hidden;
-  /** Marks suggested because the original had a solid box there, which has now been taken off. */
+  /** Marks suggested because the original was already blacked out there, with the content left underneath. */
   covered: Mark[];
   /** Pages that hide something a copy would carry along, so they are always saved as pictures. */
   risky: Set<number>;
@@ -74,14 +74,14 @@ async function freshenFields(doc: PDFDocument, drawn: Ready['drawn']) {
 
 const nums = (doc: PDFDocument, o: unknown) => { const a = look(doc.context, o); return a instanceof PDFArray ? a.asArray().map((v) => { const n = look(doc.context, v); return n instanceof PDFNumber ? n.asNumber() : 0; }) : []; };
 /** True for comments used as a cover: a filled box, or dark highlighting. Taking those off would show what they hid. */
-function solid(doc: PDFDocument, a: PDFDict, sub: string) {
+export function solid(doc: PDFDocument, a: PDFDict, sub: string) {
   if (['Square', 'Circle', 'Polygon', 'FreeText'].includes(sub)) return nums(doc, a.get(N(sub === 'FreeText' ? 'C' : 'IC'))).length > 0;
   if (sub === 'Redact' || sub === 'Stamp') return true;
   const c = nums(doc, a.get(N('C')));
   const light = c.length === 1 ? c[0] : c.length === 3 ? 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] : c.length === 4 ? 1 - Math.min(1, 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] + c[3]) : 1;
   return (sub === 'Highlight' || sub === 'Ink' || sub === 'Line') && light < 0.4;
 }
-function rects(doc: PDFDocument, a: PDFDict, sub: string): number[][] {
+export function rects(doc: PDFDocument, a: PDFDict, sub: string): number[][] {
   const q = sub === 'Highlight' || sub === 'Redact' ? nums(doc, a.get(N('QuadPoints'))) : [], out: number[][] = [];
   for (let i = 0; i + 7 < q.length; i += 8) { const x = [q[i], q[i + 2], q[i + 4], q[i + 6]], y = [q[i + 1], q[i + 3], q[i + 5], q[i + 7]]; out.push([Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]); }
   if (!out.length) { const r = nums(doc, a.get(N('Rect'))); if (r.length === 4) out.push([Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]); }
@@ -105,8 +105,13 @@ export async function readReady(r: Ready, progress?: Progress): Promise<PageLett
     [...d.text.replace(/\s+/g, ' ')].forEach((c, i, all) => { const w = (x1 - x0) / all.length; p.letters.push({ c, a0: x0 + i * w, a1: x0 + (i + 1) * w, v: y1 + 0.01 * d.page, size: w * 1.5, dir: 0, box: [x0, y0, x1, y1], core: [x0, y0, x1, y1], line: -1 }); });
     arrange(p);
   }
+  // Someone may have drawn black boxes on the page before. What's under them is suggested, or a copy of the page would carry it along.
+  r.covered = addMarks(r.covered, markBoxed(pages));
   return pages;
 }
+
+/** Words under a black box that was drawn on the page itself: hidden from view, but still there to copy. */
+export const markBoxed = (pages: PageLetters[]): Mark[] => pages.flatMap((p, i) => runsOf(p, i, (l) => boxedOver(p, l), 1).flatMap((h) => boxesFor(p, h).map((b) => ({ ...b, kind: COVERED }))));
 
 /** Finds a word, or one of the patterns, and marks it. */
 export function findMarks(pages: PageLetters[], what: { word: string } | { pattern: string }): Mark[] {

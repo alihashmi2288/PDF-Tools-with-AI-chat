@@ -45,10 +45,10 @@ function OneFile({ file, badge, onReset, onFiles }: { file: File; badge: React.R
     setDoc(null); setKept(false); close();
     let live = true;
     open(async () => {
-      const { prepare, readReady } = await engine(), ready = await prepare(file);
+      const { addMarks, prepare, readReady } = await engine(), ready = await prepare(file);
       if (live) setDoc({ file, ready, letters: null, marks: ready.covered });
       const letters = await readReady(ready);
-      if (live) setDoc((d) => d && { ...d, letters });
+      if (live) setDoc((d) => d && { ...d, letters, marks: addMarks(d.marks, ready.covered) });
       return null;
     });
     return () => { live = false; };

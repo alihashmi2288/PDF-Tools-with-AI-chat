@@ -76,6 +76,7 @@ export const TOOLS: Tool[] = [
 
   { slug: 'sign', name: 'Sign PDF', desc: 'Draw, type or upload a signature and place it.', cat: 'secure', icon: 'Signature', find: 'esign signature initials date' },
   { slug: 'redact', name: 'Redact PDF', desc: 'Black out private details so they’re truly gone.', cat: 'secure', icon: 'SquareDashed', find: 'censor hide black out remove sensitive' },
+  { slug: 'check-redaction', name: 'Check a redacted PDF', desc: 'Find text and details still hiding under the black boxes.', cat: 'secure', icon: 'ScanSearch', find: 'redaction checker verify test hidden text black box inspect audit' },
   { slug: 'protect', name: 'Add a password', desc: 'Encrypt a PDF so only people with the password can open it.', cat: 'secure', icon: 'Lock', find: 'protect encrypt lock aes' },
   { slug: 'unlock', name: 'Unlock PDF', desc: 'Remove a password you know.', cat: 'secure', icon: 'LockOpen', find: 'decrypt remove password' },
   { slug: 'flatten-pdf', name: 'Flatten PDF', desc: 'Make form answers and comments a permanent part of the page.', cat: 'secure', icon: 'Layers', find: 'lock form annotations' },

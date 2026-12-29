@@ -1,5 +1,5 @@
 // Input files for the redaction tests. Every person, number and address here is made up.
-import { PDFDocument, StandardFonts, PDFName, PDFString, PDFHexString, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, PDFName, PDFString, PDFHexString, PDFOperator, PDFNumber, degrees, rgb } from 'pdf-lib';
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -109,6 +109,21 @@ for (const turn of [90, 180, 270]) { const { d, put } = await start(1); put(0, '
   s += `4 0 obj\n${stream('BT /F1 14 Tf 60 760 Td (Second version: Otto Vane) Tj ET')}\nendobj\n`; x = s.length;
   s += `xref\n4 1\n${pad(now)} 00000 n \ntrailer\n<</Size 6/Root 1 0 R/Prev ${first}>>\nstartxref\n${x}\n%%EOF\n`;
   await out('edited.pdf', Buffer.from(s, 'latin1'));
+}
+{ // Scans. Page 1: the name painted out in the picture, but its searchable text left behind. Page 2: a box laid over the picture. Page 3: a scan with ordinary searchable text.
+  const { d, f } = await start(3), W = 595, H = 842;
+  const scan = (black) => { const px = new Uint8Array(W * H).fill(255), box = (x, y, w, h) => { for (let j = y; j < y + h; j++) px.fill(0, j * W + x, j * W + x + w); }; for (let k = 0; k < 9; k++) box(97 + k * 9, H - 769, 4, 9); if (black) box(92, H - 775, 90, 22); return d.context.register(d.context.flateStream(px, { Type: 'XObject', Subtype: 'Image', Width: W, Height: H, BitsPerComponent: 8, ColorSpace: 'DeviceGray' })); };
+  for (const i of [0, 1, 2]) {
+    const p = d.getPage(i); p.node.setXObject(N('Scan'), scan(i === 0)); p.node.setFontDictionary(N('F'), f.ref);
+    p.pushOperators(PDFOperator.of('q'), PDFOperator.of('cm', [W, 0, 0, H, 0, 0].map((n) => PDFNumber.of(n))), PDFOperator.of('Do', [N('Scan')]), PDFOperator.of('Q'));
+    if (i !== 1) p.pushOperators(PDFOperator.of('BT'), PDFOperator.of('Tr', [PDFNumber.of(3)]), PDFOperator.of('Tf', [N('F'), PDFNumber.of(12)]), PDFOperator.of('Td', [PDFNumber.of(97), PDFNumber.of(760)]), PDFOperator.of('Tj', [PDFString.of('Zelda Quill')]), PDFOperator.of('ET'));
+    else p.drawRectangle({ x: 94, y: 755, width: 90, height: 18, color: rgb(0, 0, 0) });
+  }
+  await out('scans.pdf', d);
+}
+{ // White words on white, and a normal dark heading bar with white words that must not be reported
+  const { d, put } = await start(1), p = d.getPage(0), white = (s, y) => p.drawText(s, { x: 70, y, size: 12, color: rgb(1, 1, 1) }); white('Zelda Quill in white', 760); p.drawRectangle({ x: 60, y: 690, width: 300, height: 30, color: rgb(0.1, 0.1, 0.2) }); white('Heading on a dark bar', 700); put(0, 'An ordinary line.', 650);
+  await out('white.pdf', d);
 }
 await out('damaged.pdf', Buffer.from('%PDF-1.7\nthis is not really a pdf'));
 { const { d, put } = await start(1); put(0, 'Locked page for Zelda Quill', 760); await out('locked.pdf', Buffer.from(await encryptPDF(new Uint8Array(await d.save({ useObjectStreams: false })), 'letmein', { ownerPassword: 'owner', algorithm: 'AES-256' }))); }
