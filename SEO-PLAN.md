@@ -42,11 +42,15 @@ A new site can't win "merge PDF" or "compress PDF" yet. These are more realistic
 
 ## 3. For the owner
 
-1. Submit `sitemap.xml` in Search Console.
+1. Add `https://mittenfold.com` in Search Console as a new property and submit `sitemap.xml`. The one sent before was for the old address.
 2. Request indexing for the home page and the six pages above.
 3. Link to the site from GitHub and LinkedIn.
 4. Name: changed to Mittenfold on 29 December 2026, because "PDFKit" was already used by Apple and a popular code library.
-5. Consider a custom domain, ideally together with the name decision.
+5. Custom domain: done, mittenfold.com. Old links redirect to it.
+
+### Basics checked again on 29 December 2026
+
+All 59 pages load, each has its own title, description and one main heading, and there are no broken links. On a phone, Lighthouse gives 100 for SEO and accessibility, and 91 to 99 for speed (home, Redact, Compress). Added since the first audit: a "last changed" date for each page in the sitemap, and the new logo in the home page's structured data.
 
 ## 4. Later
 

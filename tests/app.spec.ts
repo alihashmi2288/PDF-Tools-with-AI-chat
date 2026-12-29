@@ -14,6 +14,7 @@ for (const c of CATEGORIES)
   });
 test('search engines get a sitemap of every page, each with its own title, description and valid data', async ({ request }) => {
   const map = await (await request.get('/sitemap.xml')).text(), paths = [...map.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  const dates = [...map.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map((m) => m[1]); expect(dates).toHaveLength(paths.length); for (const d of dates) { expect(d).toMatch(/^\d{4}-\d{2}-\d{2}$/); expect(Date.parse(d)).toBeLessThanOrEqual(Date.now()); }
   expect(new Set(paths)).toEqual(new Set(['/', '/about', '/privacy', ...TOOLS.map(toolPath)])); expect(await (await request.get('/robots.txt')).text()).toContain('/sitemap.xml');
   const seen = new Set<string>(), pick = (html: string, re: RegExp) => html.match(re)?.[1] ?? '';
   for (const p of paths) {
@@ -22,6 +23,7 @@ test('search engines get a sitemap of every page, each with its own title, descr
     expect(new URL(pick(html, /property="og:url" content="(.*?)"/)).pathname, p).toBe(p);
     for (const text of [pick(html, /<title>(.*?)<\/title>/), pick(html, /name="description" content="(.*?)"/)]) { expect(text.length, p).toBeGreaterThan(20); expect(seen, `${p}: ${text}`).not.toContain(text); seen.add(text); }
     if (p !== '/privacy') expect(JSON.parse(pick(html, /<script type="application\/ld\+json">(.*?)<\/script>/))['@context'], p).toBe('https://schema.org');
+    if (p === '/') { const org = JSON.parse(pick(html, /<script type="application\/ld\+json">(.*?)<\/script>/))['@graph'].find((x: { '@type': string }) => x['@type'] === 'Organization'); expect((await request.get(new URL(org.logo).pathname)).headers()['content-type']).toBe('image/png'); }
   }
 });
 test('home: drop a file, pick a tool, the file goes along', async ({ page }) => {
