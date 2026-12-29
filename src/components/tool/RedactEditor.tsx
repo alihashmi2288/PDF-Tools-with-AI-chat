@@ -29,7 +29,7 @@ export function RedactEditor({ doc, setMarks, options, setOptions, left, disable
   const { ready, letters, marks, file } = doc;
   const { pdf } = usePdf(ready.file);
   const [q, setQ] = useState(''), [names, setNames] = useState<[string, string][]>([]), [roam, setRoam] = useState(false), [finding, setFinding] = useState(false), [picked, setPicked] = useState(-1);
-  const past = useRef<Mark[][]>([]), [steps, setSteps] = useState(0), draft = useRef<Mark | null>(null), [drawing, setDrawing] = useState<Mark | null>(null);
+  const past = useRef<Mark[][]>([]), [steps, setSteps] = useState(0);
   const [ref, avail] = useWidth<HTMLDivElement>();
   useEffect(() => { import('@/lib/engine/patterns').then((m) => setNames(m.PATTERNS.map((p) => [p.id, p.name]))); }, []);
   const set = (m: Mark[]) => { past.current.push(marks); setSteps(past.current.length); setPicked(-1); setMarks(m); };
@@ -39,9 +39,12 @@ export function RedactEditor({ doc, setMarks, options, setOptions, left, disable
     if (e.button || roam || disabled) return;
     const el = e.currentTarget, r = el.getBoundingClientRect(), x0 = clamp((e.clientX - r.left) / r.width), y0 = clamp((e.clientY - r.top) / r.height);
     holdTouch(e);
-    follow(e, el, (x, y) => setDrawing((draft.current = { page, x: Math.min(x, x0), y: Math.min(y, y0), w: Math.abs(x - x0), h: Math.abs(y - y0), kind: 'Marked by hand' })), () => {
-      const d = draft.current; draft.current = null; setDrawing(null);
-      if (d && d.w >= 0.005 && d.h >= 0.003) set([...marks, d]);
+    // The mark counts from the first movement, so it's kept even if the browser never reports the finger or button being lifted.
+    let started = false;
+    follow(e, el, (x, y) => {
+      const d = { page, x: Math.min(x, x0), y: Math.min(y, y0), w: Math.abs(x - x0), h: Math.abs(y - y0), kind: 'Marked by hand' }, big = d.w >= 0.005 && d.h >= 0.003;
+      if (!started && big) { started = true; past.current.push(marks); setSteps(past.current.length); setPicked(-1); }
+      if (started) setMarks(big ? [...marks, d] : marks);
     });
   };
   const find = async (what: ({ word: string } | { pattern: string })[], name: string) => {
@@ -64,9 +67,9 @@ export function RedactEditor({ doc, setMarks, options, setOptions, left, disable
         {!pdf && <Opening />}
         {pdf && avail > 0 && Array.from({ length: n }, (_, page) => (
           <PageView key={page} pdf={pdf} index={page} width={width} onPointerDown={(e) => press(e, page)} className="touch-pan-y select-none overflow-hidden" style={{ cursor: roam ? 'default' : 'crosshair', touchAction: roam ? 'auto' : 'pinch-zoom' }}>
-            {[...marks, ...(drawing ? [drawing] : [])].map((x, k) => x.page === page && (
-              <div key={k} data-testid="box" title={x.kind} onClick={() => x !== drawing && setPicked(k)} className={`group absolute opacity-80 ${picked === k ? 'z-10' : ''}`} style={{ left: `${x.x * 100}%`, top: `${x.y * 100}%`, width: `${x.w * 100}%`, height: `${x.h * 100}%`, background: options.color, outline: '1px solid #ffe45c' }}>
-                {x !== drawing && <button aria-label={`Remove mark ${k + 1} on page ${page + 1}`} className={`absolute -right-4 -top-6 grid size-7 place-items-center rounded-full border border-line-strong bg-sheet text-ink focus:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 ${picked === k ? 'opacity-100' : 'pointer-events-none opacity-0 focus:pointer-events-auto [@media(hover:hover)]:group-hover:pointer-events-auto'}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); set(marks.filter((_, m) => m !== k)); }}><X className="size-4" /></button>}
+            {marks.map((x, k) => x.page === page && (
+              <div key={k} data-testid="box" title={x.kind} onClick={() => setPicked(k)} className={`group absolute opacity-80 ${picked === k ? 'z-10' : ''}`} style={{ left: `${x.x * 100}%`, top: `${x.y * 100}%`, width: `${x.w * 100}%`, height: `${x.h * 100}%`, background: options.color, outline: '1px solid #ffe45c' }}>
+                <button aria-label={`Remove mark ${k + 1} on page ${page + 1}`} className={`absolute -right-4 -top-6 grid size-7 place-items-center rounded-full border border-line-strong bg-sheet text-ink focus:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 ${picked === k ? 'opacity-100' : 'pointer-events-none opacity-0 focus:pointer-events-auto [@media(hover:hover)]:group-hover:pointer-events-auto'}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); set(marks.filter((_, m) => m !== k)); }}><X className="size-4" /></button>
               </div>
             ))}
             {left?.map((x, k) => x.page === page && <div key={`l${k}`} data-testid="left" className="pointer-events-none absolute outline outline-4 outline-[#b8232c]" style={{ left: `${x.x * 100}%`, top: `${x.y * 100}%`, width: `${x.w * 100}%`, height: `${x.h * 100}%` }} />)}

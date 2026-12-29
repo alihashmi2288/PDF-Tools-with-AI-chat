@@ -10,8 +10,10 @@ export const test = base.extend<{ allow: RegExp }>({
   allow: [/^$/, { option: true }],
   page: async ({ page, allow, baseURL }, use) => {
     const bad: string[] = [];
+    // Vercel adds its own toolbar to previews. It isn't part of the site, so only a preview run looks past it.
+    const toolbar = (u: string) => !!process.env.PW_STATE && u.startsWith('https://vercel.live/');
     page.on('pageerror', (e) => bad.push(`page error: ${e.message}`));
-    page.on('request', (r) => { const u = r.url(); if (/^https?:/.test(u) && !u.startsWith(baseURL!) && !allow.test(u)) bad.push(`outside request: ${u}`); });
+    page.on('request', (r) => { const u = r.url(); if (/^https?:/.test(u) && !u.startsWith(baseURL!) && !allow.test(u) && !toolbar(u)) bad.push(`outside request: ${u}`); });
     await use(page);
     expect(bad).toEqual([]);
   },
