@@ -86,3 +86,12 @@ test.describe('AI screens, with a stand-in for the AI', () => {
     await page.getByLabel('Quiz').check({ force: true }); await page.getByRole('button', { name: 'b', exact: true }).click(); await expect(page.getByText('You got 1 of 1.')).toBeVisible();
   });
 });
+
+test('the logo and menu fit on one line on phones', async ({ page }) => {
+  for (const width of [320, 360, 375, 390]) {
+    await page.setViewportSize({ width, height: 700 }); await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Mittenfold', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} scrolls sideways`).toBeLessThanOrEqual(0);
+    expect((await page.locator('header').getByRole('button', { name: 'All tools' }).boundingBox())!.height, `${width} menu wraps`).toBeLessThan(40);
+  }
+});

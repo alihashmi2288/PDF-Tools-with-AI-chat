@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { Menu, Moon, Search, Sun, X } from 'lucide-react';
-import { Logo } from '@/components/ui/Logo';
+import { Logo, Name } from '@/components/ui/Logo';
 import { CATEGORIES, TOOLS, searchTools, toolPath } from '@/lib/tools';
 import { ToolIcon } from './ToolIcon';
 
@@ -28,9 +28,9 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-desk/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
-        <Link href="/" className="mr-2 flex items-center gap-2 rounded-md text-lg font-bold tracking-tight"><Logo size={30} />Mittenfold</Link>
-        <button className="btn btn-quiet btn-sm" onClick={() => menu.current?.showModal()}><Menu />All tools</button>
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
+        <Link href="/" className="flex items-center gap-2 rounded-md sm:mr-2"><Logo size={32} /><span className="max-[349px]:hidden"><Name size={20} /></span><span className="sr-only">Mittenfold</span></Link>
+        <button className="btn btn-quiet btn-sm whitespace-nowrap max-sm:px-2" onClick={() => menu.current?.showModal()}><Menu />All tools</button>
         <nav aria-label="Popular" className="hidden items-center lg:flex">
           {['merge', 'compress', 'edit', 'sign', 'chat'].map((s) => TOOLS.find((t) => t.slug === s)!).map((t) => (
             <Link key={t.slug} href={toolPath(t)} aria-current={path === toolPath(t) ? 'page' : undefined} className="rounded-md px-3 py-2 text-[.9375rem] font-medium text-soft hover:text-ink aria-[current=page]:text-ink">{t.name}</Link>
