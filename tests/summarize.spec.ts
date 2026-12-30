@@ -1,6 +1,10 @@
 import { writeFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, open, save, test, texts } from './helpers';
+import { TOOLS } from '../src/lib/tools';
+
+// The tool stays off the site until it has been tried with the real AI. These run as soon as it's in the tool list.
+test.skip(!TOOLS.some((t) => t.slug === 'summarize-pdf'), 'Summarize PDF isn’t on the site yet');
 
 type Body = { pages?: { page: number; text: string }[]; parts?: unknown[]; length: string; language: string };
 const fact = (text: string, page: number, quote = '') => ({ text, page, quote });

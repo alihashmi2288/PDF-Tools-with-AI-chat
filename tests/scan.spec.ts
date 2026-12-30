@@ -4,6 +4,10 @@ import { PDFDocument, PDFName, PDFNumber, PDFRawStream } from 'pdf-lib';
 import type { Page } from '@playwright/test';
 import { expect, fx, insides, open, run, save, test } from './helpers';
 import { type Quad, findPaper, paperSize } from '../src/lib/engine/scan';
+import { TOOLS } from '../src/lib/tools';
+
+// The tool stays off the site until it has been tried on real phones. These run as soon as it's in the tool list.
+test.skip(!TOOLS.some((t) => t.slug === 'scan-to-pdf'), 'Scan to PDF isn’t on the site yet');
 
 // A pretend camera that shows one of the sample photos. It isn't a real phone: that still needs a person.
 test.use({ launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${fx('camera.mjpeg')}`] } });

@@ -1,4 +1,5 @@
 import { arr, askJson, doc, form, list, N, needText, refuse, route, S, str } from '@/lib/server/ai';
+import { toolBySlug } from '@/lib/tools';
 
 export const maxDuration = 120;
 
@@ -7,6 +8,7 @@ const KEYS = ['points', 'dates', 'actions'] as const;
 const SIZE = { short: { points: 'exactly 5', dates: 'up to 5', actions: 'up to 4', most: 5 }, medium: { points: '8 to 12', dates: 'up to 10', actions: 'up to 8', most: 12 }, long: { points: '18 to 25', dates: 'up to 20', actions: 'up to 15', most: 25 } } as const;
 
 export const POST = route(async (body) => {
+  if (!toolBySlug('summarize-pdf')) refuse('This tool isn’t available yet.', 404);
   const size = SIZE[body.length as keyof typeof SIZE] ?? SIZE.medium;
   const said = typeof body.language === 'string' && /^[\p{L} ()]{2,40}$/u.test(body.language) ? body.language : '', language = said ? `in ${said}` : 'in the document’s own main language';
   const kinds = `- points: ${size.points} main points, the most important ones, covering all of it rather than just the start. One or two plain sentences each.

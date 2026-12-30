@@ -26,7 +26,7 @@ export interface Tool {
 }
 
 const PDF = ['pdf'];
-export const TOOLS: Tool[] = [
+const BUILT: Tool[] = [
   { slug: 'merge', name: 'Merge PDF', desc: 'Join several PDFs into one, in the order you choose.', cat: 'organize', icon: 'Combine', find: 'combine join together' },
   { slug: 'split', name: 'Split PDF', desc: 'Cut one PDF into several, by range or every few pages.', cat: 'organize', icon: 'SquareSplitVertical', find: 'separate divide cut' },
   { slug: 'split-by-size', name: 'Split by file size', desc: 'Cut a big PDF into parts small enough to email.', cat: 'organize', icon: 'Weight', find: 'mb megabytes limit attachment email smaller parts' },
@@ -109,6 +109,10 @@ export const TOOLS: Tool[] = [
   { slug: 'invoice-extractor', name: 'Invoice to Excel', desc: 'Read an invoice’s lines and totals into a spreadsheet.', cat: 'ai', icon: 'ReceiptText', find: 'receipt bill accounting' },
   { slug: 'study-ai', name: 'Flashcards and quiz', desc: 'Turn notes or a chapter into revision material.', cat: 'ai', icon: 'GraduationCap', find: 'study anki exam' },
 ];
+
+/** Built, but kept off the whole site until they've been tried for real: scanning on an iPhone and an Android phone, summaries with a working Google key. Take one out of here to put it on the site. */
+const WAITING = ['scan-to-pdf', 'summarize-pdf'];
+export const TOOLS = BUILT.filter((t) => !WAITING.includes(t.slug));
 
 export const toolPath = (t: Tool) => t.path ?? `/tools/${t.slug}`;
 export const toolBySlug = (slug: string) => TOOLS.find((t) => t.slug === slug);
