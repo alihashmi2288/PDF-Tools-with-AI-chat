@@ -8,7 +8,7 @@ import { Check, CopyPlus, FilePlus2, GripVertical, RotateCcw, RotateCw, Trash2, 
 import { UserError, baseName, formatRanges, parseRanges, pdfBlob } from '@/lib/engine/basics';
 import type { Result } from '@/lib/specs';
 import { FileDrop } from './FileDrop';
-import { FileBar, Opening, Problem, Results, Working, useFiles, useJob, useNear } from './common';
+import { FileBar, Opening, Problem, Results, Thumb, Working, useFiles, useJob } from './common';
 
 type Mode = 'organize' | 'extract-pages' | 'delete-pages' | 'rearrange-pages' | 'rotate';
 interface Card { id: string; src: number | null; index: number; rotate: number }
@@ -143,25 +143,13 @@ export default function PagesTool({ slug }: { slug: string }) {
 
 function PageCard({ card, at, pdf, mode, selected, drags, onClick }: { card: Card; at: number; pdf: PDFDocumentProxy | null; mode: Mode; selected: boolean; drags: boolean; onClick: (e: React.MouseEvent) => void }) {
   const s = useSortable({ id: card.id, disabled: !drags });
-  const [ref, near] = useNear<HTMLDivElement>();
-  const [src, setSrc] = useState<string>();
-  useEffect(() => {
-    if (!near || !pdf) return;
-    let live = true, url: string | undefined;
-    import('@/lib/engine/pdfjs').then(async ({ thumbnail }) => { url = await thumbnail(await pdf.getPage(card.index + 1), 260); if (live) setSrc(url); else URL.revokeObjectURL(url); }).catch(() => {});
-    return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [near, pdf, card.index]);
   const del = mode === 'delete-pages' && selected;
   const name = card.src === null ? 'Blank page' : `Page ${at + 1}`;
   return (
     <li ref={s.setNodeRef} style={{ transform: CSS.Translate.toString(s.transform), transition: s.transition }} className={`relative ${s.isDragging ? 'z-10' : ''}`}>
       <button type="button" data-testid="page" aria-pressed={mode === 'rotate' || mode === 'rearrange-pages' ? undefined : selected} aria-label={mode === 'rotate' ? `Turn ${name.toLowerCase()}, now at ${card.rotate} degrees` : name} onClick={onClick}
         className={`sheet block w-full p-2 text-center ${selected ? (del ? '!border-bad ring-2 ring-bad' : '!border-blue ring-2 ring-blue') : 'hover:border-line-strong'} ${s.isDragging ? 'lift' : ''} ${mode === 'rearrange-pages' ? 'cursor-default' : ''}`}>
-        <div ref={ref} className="grid aspect-square place-items-center overflow-hidden rounded-sm bg-well">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {src ? <img src={src} alt="" draggable={false} className={`max-h-full max-w-full border border-line transition-transform ${del ? 'opacity-35' : ''}`} style={{ transform: `rotate(${card.rotate}deg)` }} />
-            : <span className={`block aspect-[1/1.41] h-full border border-line bg-white ${card.src === null ? '' : 'opacity-40'}`} />}
-        </div>
+        <div className="aspect-square overflow-hidden rounded-sm bg-well"><Thumb pdf={pdf} index={card.index} className={`transition-transform ${del ? 'opacity-35' : ''}`} style={{ transform: `rotate(${card.rotate}deg)` }} /></div>
         <span className="mt-1 block tabular-nums">{card.src === null ? 'Blank' : at + 1}</span>
       </button>
       {selected && <span aria-hidden className={`absolute right-3 top-3 grid size-7 place-items-center rounded-full ${del ? 'bg-bad text-white dark:text-black' : 'bg-blue text-white'}`}>{del ? <Trash2 className="size-4" /> : <Check className="size-4" />}</span>}

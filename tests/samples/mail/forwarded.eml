@@ -1,0 +1,27 @@
+Content-Type: multipart/mixed; boundary="===============4306054151674058215=="
+MIME-Version: 1.0
+From: second@example.com
+To: third@example.com
+
+--===============4306054151674058215==
+Content-Type: text/plain; charset="us-ascii"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+
+Please read what is below.
+
+--===============4306054151674058215==
+Content-Type: message/rfc822
+MIME-Version: 1.0
+
+From: first@example.com
+To: second@example.com
+Subject: The original
+Date: Wed, 01 Jan 2025 12:00:00 +0000
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Words from the first person.
+
+--===============4306054151674058215==--

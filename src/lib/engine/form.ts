@@ -3,8 +3,8 @@ import { encodable, getFont, inVisualSpace, loadPdf, prepareText, visualGeometry
 
 export interface FormField {
   name: string; label: string; type: 'text' | 'check' | 'select' | 'list' | 'radio';
-  value: string | boolean | string[]; options?: string[]; readOnly: boolean; multiline?: boolean; max?: number;
-  places: { page: number; x: number; y: number; w: number; h: number; option?: string }[];
+  value: string | boolean | string[]; options?: string[]; readOnly: boolean; required?: boolean; multiline?: boolean; max?: number;
+  places: { page: number; x: number; y: number; w: number; h: number; option?: string; widget: number }[];
 }
 type Doc = Awaited<ReturnType<typeof loadPdf>>;
 
@@ -19,7 +19,7 @@ export const fieldPlaces = (doc: Doc, field: ReturnType<ReturnType<Doc['getForm'
     const r = w.getRectangle(), { width, height, matrix: [a, b, c, d, e, f] } = visualGeometry(pages[page]), det = a * d - b * c;
     const inv = (x: number, y: number) => [(d * (x - e) - c * (y - f)) / det, (-b * (x - e) + a * (y - f)) / det];
     const [x1, y1] = inv(r.x, r.y), [x2, y2] = inv(r.x + r.width, r.y + r.height);
-    out.push({ page, x: Math.min(x1, x2) / width, y: 1 - Math.max(y1, y2) / height, w: Math.abs(x1 - x2) / width, h: Math.abs(y1 - y2) / height, option: names[i] });
+    out.push({ page, x: Math.min(x1, x2) / width, y: 1 - Math.max(y1, y2) / height, w: Math.abs(x1 - x2) / width, h: Math.abs(y1 - y2) / height, option: names[i], widget: i });
   });
   return out;
 };
@@ -30,7 +30,7 @@ export async function readForm(src: Blob): Promise<FormField[]> {
     if (f instanceof PDFButton || f instanceof PDFSignature) return [];
     const name = f.getName(), tip = f.acroField.dict.lookup(PDFName.of('TU'));
     const label = (tip as { decodeText?: () => string } | undefined)?.decodeText?.() || name.split('.').pop()!.replace(/\[\d+\]/g, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
-    const base = { name, label, readOnly: f.isReadOnly(), places: fieldPlaces(doc, f) };
+    const base = { name, label, readOnly: f.isReadOnly(), required: f.isRequired(), places: fieldPlaces(doc, f) };
     if (f instanceof PDFTextField) { let value = ''; try { value = f.getText() ?? ''; } catch { /* rich text */ } return [{ ...base, type: 'text', value, multiline: f.isMultiline(), max: f.getMaxLength() }]; }
     if (f instanceof PDFCheckBox) return [{ ...base, type: 'check', value: f.isChecked() }];
     if (f instanceof PDFRadioGroup) return [{ ...base, type: 'radio', value: f.getSelected() ?? '', options: f.getOptions() }];

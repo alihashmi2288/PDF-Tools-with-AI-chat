@@ -2,7 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 import { Progress, UserError, baseName, embedAnyImage } from './core';
 import { htmlToPdf, svgImage, PageSetup } from './html';
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const PAPER: Record<string, [number, number]> = { a4: [595.28, 841.89], letter: [612, 792], legal: [612, 1008], a3: [841.89, 1190.55], a5: [419.53, 595.28] };
 
 const openZip = async (file: Blob, what: string) => {

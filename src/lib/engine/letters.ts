@@ -21,7 +21,7 @@ export interface Letter {
   n?: number; ghost?: boolean;
 }
 /** Something drawn on a page: when, and where (left, top, right, bottom, in points). */
-export interface Drawn { n: number; box: [number, number, number, number] }
+export interface Drawn { n: number; box: [number, number, number, number]; /** Set at an angle, so the box is larger than what's drawn. */ turned?: boolean }
 export interface PageLetters {
   width: number; height: number; letters: Letter[]; lines: Letter[][]; flows?: Flow[];
   /** Solid dark boxes, and pictures. */
@@ -55,7 +55,7 @@ async function readPage(page: PDFPageProxy): Promise<PageLetters> {
   const clips: (Drawn['box'] | undefined)[] = []; let clip: Drawn['box'] | undefined;
   const within = (b: Drawn['box']): Drawn['box'] => (clip ? [Math.max(b[0], clip[0]), Math.max(b[1], clip[1]), Math.min(b[2], clip[2]), Math.min(b[3], clip[3])] : b);
   /** Only the part of a picture that its page lets through counts. */
-  const picture = (m: M) => { const box = within(area(m, 0, 0, 1, 1)); if (box[2] > box[0] && box[3] > box[1]) pictures.push({ n: now, box }); };
+  const picture = (m: M) => { const box = within(area(m, 0, 0, 1, 1)); if (box[2] > box[0] && box[3] > box[1]) pictures.push({ n: now, box, turned: Math.min(Math.abs(m[0]) + Math.abs(m[3]), Math.abs(m[1]) + Math.abs(m[2])) > 0.01 * Math.max(...m.slice(0, 4).map(Math.abs)) }); };
   const push = () => { stack.push([ctm, s]); clips.push(clip); }, pop = () => { const p = stack.pop(); if (p) { [ctm, s] = p; clip = clips.pop(); } };
   // The outline of a simple shape is all that's needed to know what it covers.
   const fill = () => { if (path?.every(Number.isFinite) && s.light < 0.35 && s.alpha > 0.7) { const box = area(ctm, path[0], path[1], path[2], path[3]); if (box[2] - box[0] > 4 && box[3] - box[1] > 4) boxes.push({ n: now, box }); } path = null; };
@@ -186,7 +186,7 @@ export interface Flow { text: string; from: (Letter | null)[]; own: number }
 const WIDE = 1.2;
 const gapOf = (a: Letter, b: Letter) => Math.max(b.a0 - a.a1, a.a0 - b.a1);
 
-function write(parts: Letter[][]): Flow {
+export function write(parts: Letter[][]): Flow {
   let text = '', own = 0; const from: (Letter | null)[] = [];
   const put = (c: string, l: Letter | null) => { text += c; for (let i = 0; i < c.length; i++) from.push(l); };
   parts.forEach((part, k) => {

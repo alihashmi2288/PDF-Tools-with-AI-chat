@@ -17,7 +17,8 @@ export function FileDrop({ exts, multiple, onFiles, label, kinds: named, compact
     const empty = ok.filter((f) => !f.size), use = ok.filter((f) => f.size);
     const bad = all.filter((f) => !ok.includes(f));
     setProblem(
-      bad.length ? `${bad.length === 1 ? `“${bad[0].name}” isn’t` : `${bad.length} files aren’t`} a type this tool opens. It takes ${kinds}.`
+      bad.length && exts.includes('eml') && bad.some((f) => extOf(f.name) === 'msg') ? 'MSG files can’t be opened here. In the new Outlook or Outlook on the web, open the email, choose Save as or Download, then EML. Classic Outlook can’t save EML files.'
+      : bad.length ? `${bad.length === 1 ? `“${bad[0].name}” isn’t` : `${bad.length} files aren’t`} a type this tool opens. It takes ${kinds}.`
       : empty.length ? `“${empty[0].name}” is empty.`
       : !multiple && use.length > 1 ? 'This tool works on one file at a time, so only the first was added.' : '');
     if (use.length) onFiles(multiple ? use : use.slice(0, 1));

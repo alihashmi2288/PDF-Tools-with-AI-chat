@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { UserError, baseName, pdfBlob } from '@/lib/engine/basics';
 import type { Result } from '@/lib/specs';
 import { FileDrop } from './FileDrop';
-import { FileBar, Opening, PageView, holdTouch, Problem, Results, Working, useFiles, useJob, usePdf, useWidth } from './common';
-import { clamp, follow } from './drag';
+import { AreaPage, type Area } from './AreaPage';
+import { FileBar, Opening, Problem, Results, Working, useFiles, useJob, usePdf, useWidth } from './common';
+import { clamp } from './drag';
 
-type Area = { x: number; y: number; w: number; h: number };
 export default function CropTool() {
   const [files, setFiles] = useFiles();
   const file = files[0];
@@ -16,13 +16,6 @@ export default function CropTool() {
   const job = useJob<Result>();
   useEffect(() => { setAt(0); setB(pdf ? { x: 0.08, y: 0.08, w: 0.84, h: 0.84 } : null); }, [pdf]);
 
-  const press = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button) return;
-    const el = e.currentTarget, r = el.getBoundingClientRect(), x0 = clamp((e.clientX - r.left) / r.width), y0 = clamp((e.clientY - r.top) / r.height), before = b;
-    let next: Area | null = null;
-    holdTouch(e);
-    follow(e, el, (x, y) => { next = { x: Math.min(x, x0), y: Math.min(y, y0), w: Math.abs(x - x0), h: Math.abs(y - y0) }; setB(next); }, () => { if (!next || next.w < 0.005 || next.h < 0.003) setB(before); });
-  };
   const save = () => job.run(async () => {
     if (!b) throw new UserError('Drag a box around the part you want to keep.');
     const { cropPages } = await import('@/lib/engine/pages');
@@ -40,13 +33,7 @@ export default function CropTool() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div ref={ref} className="order-last grid min-w-0 content-start gap-5 lg:order-first">
           {!pdf && <Opening />}
-          {pdf && avail > 0 && <PageView key={at} pdf={pdf} index={at} width={Math.min(avail, 640)} onPointerDown={press} className="touch-pan-y select-none overflow-hidden" style={{ cursor: 'crosshair', touchAction: 'pinch-zoom' }}>
-            {b && <div data-testid="crop" className="absolute border-2 border-[#2455e6] shadow-[0_0_0_9999px_rgb(20_24_31/.45)]" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, cursor: 'move' }}
-              onPointerDown={(e) => { const el = e.currentTarget.parentElement!, r = el.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - b.x, dy = (e.clientY - r.top) / r.height - b.y; follow(e, el, (x, y) => setB({ ...b, x: Math.min(1 - b.w, Math.max(0, x - dx)), y: Math.min(1 - b.h, Math.max(0, y - dy)) })); }}>
-              {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => <span key={`${cx}${cy}`} aria-hidden className="absolute grid size-10 place-items-center" style={{ left: `${cx * 100}%`, top: `${cy * 100}%`, transform: 'translate(-50%,-50%)', cursor: cx === cy ? 'nwse-resize' : 'nesw-resize' }}
-                onPointerDown={(e) => { const el = e.currentTarget.closest<HTMLElement>('[data-page]')!, fx = cx ? b.x : b.x + b.w, fy = cy ? b.y : b.y + b.h; follow(e, el, (x, y) => setB({ x: Math.min(x, fx), y: Math.min(y, fy), w: Math.max(0.03, Math.abs(x - fx)), h: Math.max(0.03, Math.abs(y - fy)) })); }}><span className="size-3.5 rounded-full border-2 border-white bg-[#2455e6]" /></span>)}
-            </div>}
-          </PageView>}
+          {pdf && avail > 0 && <AreaPage key={at} pdf={pdf} at={at} width={Math.min(avail, 640)} b={b} setB={setB} />}
         </div>
         <div className="sheet grid content-start gap-5 self-start p-5 lg:sticky lg:top-20">
           <p>Drag on the page to draw the part to keep, then pull the corners to adjust it.</p>

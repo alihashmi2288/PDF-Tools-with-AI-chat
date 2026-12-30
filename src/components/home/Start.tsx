@@ -16,7 +16,7 @@ export function Start() {
   const [files, setFiles] = useState<File[]>([]);
   if (!files.length) return <FileDrop exts={EXTS} multiple label="Choose a file" kinds="PDF, Word, Excel, PowerPoint, images, e-books and more" onFiles={setFiles} />;
   const kinds = [...new Set(files.map((f) => extOf(f.name)))];
-  const many = files.length > 1, multi = new Set(['merge', 'compress', 'flatten-pdf', 'compare', 'workspace', 'contract-scanner', 'svg-pdf', 'redact', 'invoice-extractor']);
+  const many = files.length > 1, multi = new Set(['merge', 'compress', 'flatten-pdf', 'compare', 'workspace', 'contract-scanner', 'svg-pdf', 'redact', 'invoice-extractor', 'workflow', 'bates-numbering', 'mix-pdf']);
   let tools = toolsFor(files[0].name).filter((t) => kinds.every((k) => takes(t).includes(k)) && (!many || multi.has(t.slug) || t.cat === 'to') && (many || !['merge', 'compare', 'workspace'].includes(t.slug)));
   tools = [...tools].sort((a, b) => (FIRST.indexOf(a.slug) + 1 || 99) - (FIRST.indexOf(b.slug) + 1 || 99));
   return (

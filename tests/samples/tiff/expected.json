@@ -1,0 +1,247 @@
+{
+ "big-endian.tif": [
+  {
+   "w": 425,
+   "h": 550,
+   "sha": "4a504dcf38529407c65f7f75b3d4cb6db72e2f3e6147950e7d4dad311e284dfb"
+  }
+ ],
+ "cmyk.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "400ecc6ec749985fb1d9d7280f190ef01269085cfbfce224ce702969f697f9e5"
+  }
+ ],
+ "colour-packbits.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "e5608ec1d682fd496d4358bb0b441a855700c8b95672533f10d59c4e38c9ce06"
+  }
+ ],
+ "colour-predictor.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "e5608ec1d682fd496d4358bb0b441a855700c8b95672533f10d59c4e38c9ce06"
+  }
+ ],
+ "colour-tiff_adobe_deflate.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "e5608ec1d682fd496d4358bb0b441a855700c8b95672533f10d59c4e38c9ce06"
+  }
+ ],
+ "colour-tiff_lzw.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "e5608ec1d682fd496d4358bb0b441a855700c8b95672533f10d59c4e38c9ce06"
+  }
+ ],
+ "fax-uneven.tif": [
+  {
+   "w": 1728,
+   "h": 1100,
+   "sha": "2487f15718eeacdc5de97d2e597ee817cae52ea97e6f11e11004fc8997d63e9d"
+  }
+ ],
+ "grey-lzw.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "9c796faa836b95917fef75fb5b6aa846c3aa8c7012144e8ff59f2101f13b48dd"
+  }
+ ],
+ "grey16.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "9c796faa836b95917fef75fb5b6aa846c3aa8c7012144e8ff59f2101f13b48dd"
+  }
+ ],
+ "low-bits-first.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "8148f98bd96650561d9b4a33dc25e38ef0728ac3caaed93cfe3c5ed35d0c8fe0"
+  }
+ ],
+ "mono-g3-2d.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  }
+ ],
+ "mono-group3.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  },
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "b0c721c80716baec317b6dfd41a9603350224238a53e986d6daa8a28665dd582"
+  }
+ ],
+ "mono-group4.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  },
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "b0c721c80716baec317b6dfd41a9603350224238a53e986d6daa8a28665dd582"
+  }
+ ],
+ "mono-packbits.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  },
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "b0c721c80716baec317b6dfd41a9603350224238a53e986d6daa8a28665dd582"
+  }
+ ],
+ "mono-raw.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  },
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "b0c721c80716baec317b6dfd41a9603350224238a53e986d6daa8a28665dd582"
+  }
+ ],
+ "mono-tiff_adobe_deflate.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  },
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "b0c721c80716baec317b6dfd41a9603350224238a53e986d6daa8a28665dd582"
+  }
+ ],
+ "mono-tiff_ccitt.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  },
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "b0c721c80716baec317b6dfd41a9603350224238a53e986d6daa8a28665dd582"
+  }
+ ],
+ "mono-tiff_lzw.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  },
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "b0c721c80716baec317b6dfd41a9603350224238a53e986d6daa8a28665dd582"
+  }
+ ],
+ "nosize.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "e5608ec1d682fd496d4358bb0b441a855700c8b95672533f10d59c4e38c9ce06"
+  }
+ ],
+ "palette.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "459a67d7e05d7da9a8304aacb98700ce911e6d8185dcf6d7cf64a8372b7d645d"
+  }
+ ],
+ "planes.tif": [
+  {
+   "w": 425,
+   "h": 550,
+   "sha": "4a504dcf38529407c65f7f75b3d4cb6db72e2f3e6147950e7d4dad311e284dfb"
+  }
+ ],
+ "tiles.tif": [
+  {
+   "w": 425,
+   "h": 550,
+   "sha": "4a504dcf38529407c65f7f75b3d4cb6db72e2f3e6147950e7d4dad311e284dfb"
+  }
+ ],
+ "turned-2.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  }
+ ],
+ "turned-3.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  }
+ ],
+ "turned-4.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  }
+ ],
+ "turned-5.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  }
+ ],
+ "turned-6.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  }
+ ],
+ "turned-7.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  }
+ ],
+ "turned-8.tif": [
+  {
+   "w": 850,
+   "h": 1100,
+   "sha": "ee0ac633b17078cc242704bbda6ecf3c962fc5fb28dda9af0fbb6ea04877edfa"
+  }
+ ],
+ "white-is-zero.tif": [
+  {
+   "w": 425,
+   "h": 550,
+   "sha": "b7dabd160e30b89e64aa04323a2d28c6df59674e221401ca1a57042a21365073"
+  }
+ ]
+}

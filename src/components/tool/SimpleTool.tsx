@@ -1,14 +1,12 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Eye, EyeOff, FileText, GripVertical, X } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { SPECS, type Field, type Opts, type Result } from '@/lib/specs';
-import { OCR_LANGS, UserError, explain, formatSize } from '@/lib/engine/basics';
-import { extOf, takes, toolBySlug } from '@/lib/tools';
+import { OCR_LANGS, explain } from '@/lib/engine/basics';
+import { takes, toolBySlug } from '@/lib/tools';
 import { FileDrop } from './FileDrop';
-import { Problem, Results, Working, useFiles, useJob } from './common';
+import { FileList } from './FileList';
+import { FileNotes, Problem, Results, Working, useFiles, useJob } from './common';
 
 export default function SimpleTool({ slug }: { slug: string }) {
   const spec = SPECS[slug], tool = toolBySlug(slug)!;
@@ -56,6 +54,7 @@ export default function SimpleTool({ slug }: { slug: string }) {
       <div className="sheet grid content-start gap-5 self-start p-5 lg:sticky lg:top-20">
         {side.map((f) => <FieldInput key={f.key} field={f} opts={opts} change={change} />)}
         {spec.sample && !files.length && <button type="button" className="btn btn-sm justify-self-start" onClick={() => change(spec.sample!.opts)}>{spec.sample.label}</button>}
+        {spec.careful && <FileNotes files={files} />}
         <Problem error={job.error} files={files} />
         {job.busy ? <Working at={job.at} label={job.label} onCancel={reset} /> : <button className="btn btn-main min-h-12 text-base" disabled={short || reading}>{spec.action}</button>}
         {spec.also && !job.busy && files.length > 0 && <div className="grid gap-1.5 border-t border-line pt-5"><button type="button" className="btn min-h-12" onClick={() => job.run((p) => spec.also!.run(files, p))}>{spec.also.action}</button><p className="text-sm text-soft">{spec.also.help}</p></div>}
@@ -103,61 +102,9 @@ function NumberInput({ id, f, value, set }: { id: string; f: Field; value: numbe
   const [raw, setRaw] = useState(String(value));
   useEffect(() => { setRaw((r) => (Number(r) === value && r !== '' ? r : String(value))); }, [value]);
   const clamp = (n: number) => Math.min(f.max ?? Infinity, Math.max(f.min ?? -Infinity, n));
-  return <input id={id} type="number" inputMode="numeric" className="field" min={f.min} max={f.max} value={raw}
+  return <input id={id} type="number" {...(Number.isInteger(f.min ?? 0) ? { inputMode: 'numeric' } : { step: 'any', inputMode: 'decimal' })} className="field" min={f.min} max={f.max} value={raw}
     onChange={(e) => { setRaw(e.target.value); const n = parseFloat(e.target.value); if (Number.isFinite(n) && clamp(n) === n) set(n); }}
     onBlur={() => { const n = parseFloat(raw), ok = Number.isFinite(n) ? clamp(n) : value; set(ok); setRaw(String(ok)); }} />;
-}
-
-const ids = new WeakMap<File, string>();
-let seq = 0;
-const idOf = (f: File) => { let i = ids.get(f); if (!i) ids.set(f, (i = `f${++seq}`)); return i; };
-
-function FileList({ files, setFiles, order }: { files: File[]; setFiles: (f: File[]) => void; order: boolean }) {
-  // The same file can be added twice on purpose, so ids are per position when it repeats.
-  const keys = files.map((f, i) => (files.indexOf(f) === i ? idOf(f) : `${idOf(f)}-${i}`));
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  return (
-    <div>
-      <DndContext id="files" sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => { if (over && active.id !== over.id) setFiles(arrayMove(files, keys.indexOf(String(active.id)), keys.indexOf(String(over.id)))); }}>
-        <SortableContext items={keys} strategy={verticalListSortingStrategy}>
-          <ul className="grid gap-2">{files.map((f, i) => <FileRow key={keys[i]} id={keys[i]} file={f} drag={order && files.length > 1} remove={() => setFiles(files.filter((_, k) => k !== i))} />)}</ul>
-        </SortableContext>
-      </DndContext>
-      {order && files.length > 2 && <button type="button" className="btn btn-quiet btn-sm mt-2" onClick={() => setFiles([...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })))}>Sort by name</button>}
-    </div>
-  );
-}
-
-function FileRow({ id, file, drag, remove }: { id: string; file: File; drag: boolean; remove: () => void }) {
-  const s = useSortable({ id, disabled: !drag });
-  const [info, setInfo] = useState<{ src?: string; pages?: number; locked?: boolean }>({});
-  useEffect(() => {
-    let live = true, url: string | undefined;
-    (async () => {
-      if (file.type.startsWith('image/')) url = URL.createObjectURL(file);
-      else if (extOf(file.name) === 'pdf') {
-        const { openPdf, thumbnail } = await import('@/lib/engine/pdfjs');
-        const pdf = await openPdf(file);
-        url = await thumbnail(await pdf.getPage(1), 120);
-        if (live) setInfo((x) => ({ ...x, pages: pdf.numPages }));
-        await pdf.destroy();
-      }
-      if (live && url) setInfo((x) => ({ ...x, src: url }));
-    })().catch((e) => live && setInfo({ locked: explain(e) instanceof UserError && /password/.test(explain(e).message) }));
-    return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [file]);
-  return (
-    <li ref={s.setNodeRef} style={{ transform: CSS.Translate.toString(s.transform), transition: s.transition }} className={`sheet flex items-center gap-3 p-2 pr-1 ${s.isDragging ? 'lift relative z-10' : ''}`}>
-      {drag && <button type="button" {...s.attributes} {...s.listeners} aria-label={`Move ${file.name}`} className="btn btn-quiet btn-icon -mr-2 cursor-grab touch-none"><GripVertical /></button>}
-      <span className="grid h-14 w-11 shrink-0 place-items-center overflow-hidden border border-line bg-white">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {info.src ? <img src={info.src} alt="" className="h-full w-full object-contain" /> : <FileText aria-hidden className="size-5 text-slate-500" />}
-      </span>
-      <span className="min-w-0 flex-1"><span className="block truncate font-medium" title={file.name}>{file.name}</span>
-        <span className="block text-sm text-soft">{formatSize(file.size)}{info.pages ? `, ${info.pages} page${info.pages === 1 ? '' : 's'}` : ''}{info.locked ? ', password-protected' : ''}</span></span>
-      <button type="button" className="btn btn-quiet btn-icon" aria-label={`Remove ${file.name}`} onClick={remove}><X /></button>
-    </li>
-  );
 }
 
 /** Runs the real tool on the document and shows the page that comes out, so there are no surprises. */

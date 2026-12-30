@@ -3,6 +3,7 @@ import {
   popGraphicsState, pushGraphicsState, rgb,
 } from 'pdf-lib';
 import { CSS_FAMILY, UserError, canvasBlob, explain, type Family } from './basics';
+import { isRtl } from './under';
 
 export * from './basics';
 
@@ -74,6 +75,8 @@ export interface TextStyle {
   italic?: boolean;
   color?: string;
   opacity?: number;
+  /** The text around it runs right to left. Worked out from the words when left out. */
+  rtl?: boolean;
 }
 
 const FACES: Record<Family, [StandardFonts, StandardFonts, StandardFonts, StandardFonts]> = {
@@ -100,6 +103,29 @@ export function encodable(font: PDFFont, text: string): boolean {
   }
 }
 
+/** Letters no font on this device could draw, by document, so a tool can say so instead of leaving empty boxes. */
+const lost = new WeakMap<PDFDocument, Set<string>>();
+export const lettersMissing = (doc: PDFDocument) => [...(lost.get(doc) ?? [])];
+export const missingNote = (missing: string[]) => (missing.length ? `This device has no font for ${missing.length === 1 ? 'this character' : 'these characters'}, so ${missing.length === 1 ? 'it' : 'they'} may show as an empty box: ${missing.slice(0, 12).join(' ')}${missing.length > 12 ? ' and others' : ''}` : undefined);
+const drawable = new Map<string, boolean>();
+let blankShape: string | undefined;
+/** Draws a letter small and compares it with the empty box a browser shows for a character that doesn't exist. */
+function canDraw(ch: string): boolean {
+  let ok = drawable.get(ch);
+  if (ok !== undefined) return ok;
+  const shape = (s: string) => {
+    const c = document.createElement('canvas'); c.width = c.height = 40;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.font = `24px ${CSS_FAMILY.sans}`; g.fillText(s, 6, 28);
+    const d = g.getImageData(0, 0, 40, 40).data; let out = '';
+    for (let i = 3; i < d.length; i += 4) out += d[i] > 100 ? 1 : 0;
+    return out;
+  };
+  blankShape ??= shape('\u0378');
+  drawable.set(ch, (ok = !blankShape.includes('1') || shape(ch) !== blankShape));
+  return ok;
+}
+
 const RASTER = 4;
 async function rasterText(text: string, s: TextStyle) {
   const c = document.createElement('canvas');
@@ -113,7 +139,9 @@ async function rasterText(text: string, s: TextStyle) {
   c.width = Math.max(1, Math.ceil(mt.width + pad * 2));
   c.height = Math.max(1, Math.ceil(asc + desc));
   g = c.getContext('2d')!;
-  g.font = css;
+  g.font = css; g.textAlign = 'left';
+  // Without this, a comma or full stop after a right-to-left word lands on its wrong side.
+  g.direction = s.rtl ?? isRtl(text) ? 'rtl' : 'ltr';
   g.fillStyle = s.color ?? '#000000';
   g.fillText(text, pad, asc);
   const blob = await canvasBlob(c, 'image/png');
@@ -132,15 +160,16 @@ export async function prepareText(doc: PDFDocument, text: string, s: TextStyle) 
   if (encodable(font, clean)) {
     const width = font.widthOfTextAtSize(clean, s.size);
     return {
-      width,
+      width, picture: false,
       draw: (page: PDFPage, x: number, y: number, angle = 0) =>
         page.drawText(clean, { x, y, size: s.size, font, color: hexColor(s.color ?? '#000000'), opacity, rotate: degrees(angle) }),
     };
   }
+  for (const ch of new Set(clean)) if (!/[\s\p{M}\p{C}]/u.test(ch) && !canDraw(ch)) { const l = lost.get(doc) ?? new Set(); l.add(ch); lost.set(doc, l); }
   const r = await rasterText(clean, s);
   const img = await doc.embedPng(r.bytes);
   return {
-    width: r.advance,
+    width: r.advance, picture: true,
     draw: (page: PDFPage, x: number, y: number, angle = 0) => {
       const t = (angle * Math.PI) / 180;
       const dx = -r.pad, dy = -r.desc;

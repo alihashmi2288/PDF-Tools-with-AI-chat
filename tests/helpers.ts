@@ -5,7 +5,7 @@ import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 export const fx = (n: string) => path.join(__dirname, 'fixtures', n);
 
-const AI = /\/(tools\/(translate|contract-scanner|invoice-extractor|study-ai)|chat|workspace)\b/;
+const AI = /\/(tools\/(translate|contract-scanner|invoice-extractor|study-ai|summarize-pdf)|chat|workspace)\b/;
 /** Every test also fails on a page error, on any request to another host, and when a tool outside Ask AI sends anything at all. */
 export const test = base.extend<{ allow: RegExp }>({
   allow: [/^$/, { option: true }],
@@ -59,6 +59,16 @@ export async function items(b: Uint8Array) {
   return out;
 }
 export const texts = async (b: Uint8Array) => (await items(b)).map((p) => p.map((t) => t.str).join(' '));
+/** The words of each page with a space only where the file has one or a line ends. Right-to-left words, which files hold from left to right, are put in reading order. */
+export async function read(b: Uint8Array): Promise<string[]> {
+  const d = await (await pdfjs()).getDocument({ data: b.slice(), verbosity: 0 }).promise, out: string[] = [], rtl = (s: string) => /[\u0590-\u08ff]/.test(s), ltr = (s: string) => !rtl(s) && /\p{L}/u.test(s);
+  for (let n = 1; n <= d.numPages; n++) {
+    const rows: string[][] = [[]]; let y: number | null = null;
+    for (const i of (await (await d.getPage(n)).getTextContent()).items) if ('str' in i) { if (i.str.trim()) { if (y !== null && Math.abs(i.transform[5] - y) > 8) rows.push([]); y = i.transform[5]; } rows.at(-1)!.push(i.str); if (i.hasEOL) rows.push([]); }
+    out.push(rows.map((r) => { for (let a = 0; a < r.length; a++) if (rtl(r[a])) { let z = a; for (let k = a; k < r.length && !ltr(r[k]); k++) if (rtl(r[k])) z = k; r.splice(a, z - a + 1, ...r.slice(a, z + 1).reverse()); a = z; } return r.join(''); }).join(' ').replace(/\s+/g, ' ').trim());
+  }
+  return out;
+}
 /** Every object in the file, including ones no page shows, with PDF's hex-written text made readable. */
 export async function insides(b: Uint8Array) {
   const all = (await PDFDocument.load(b)).context.enumerateIndirectObjects().map(([, o]) => { let s = o.toString(); if (o instanceof PDFRawStream) try { s += Buffer.from(decodePDFRawStream(o).decode()).toString('latin1'); } catch { /* a picture */ } return s; });

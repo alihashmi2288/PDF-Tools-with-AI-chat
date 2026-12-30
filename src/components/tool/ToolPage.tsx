@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CATEGORIES, TOOLS, toolPath, type Tool } from '@/lib/tools';
+import { CATEGORIES, TOOLS, toolBySlug, toolPath, type Tool } from '@/lib/tools';
 import { COPY } from '@/lib/copy';
 import { MAKER, SITE_URL, share } from '@/lib/site';
 import { JsonLd } from '@/components/shell/JsonLd';
@@ -17,7 +17,8 @@ export function ToolPage({ tool }: { tool: Tool }) {
   const url = SITE_URL + toolPath(tool), cat = CATEGORIES.find((c) => c.id === tool.cat)!;
   // The next few in the same group, going round, so every tool gets linked to and not just the first ones.
   const group = TOOLS.filter((t) => t.cat === tool.cat), at = group.indexOf(tool);
-  const related = [...group.slice(at + 1), ...group.slice(0, at)].slice(0, 6);
+  const own = COPY[tool.slug].related ?? [], named = [...own.map((s) => toolBySlug(s)), ...TOOLS.filter((t) => COPY[t.slug].related?.includes(tool.slug))].filter((t): t is Tool => !!t);
+  const related = [...new Set([...named, ...group.slice(at + 1), ...group.slice(0, at)])].slice(0, Math.max(6, named.length + 3));
   return (
     <>
       <JsonLd data={{ '@graph': [

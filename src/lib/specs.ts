@@ -1,4 +1,4 @@
-import { Output, Progress, UserError, baseName, formatSize, parseRanges, pdfBlob, safeName } from './engine/basics';
+import { Output, Progress, UserError, baseName, explain, formatSize, parseRanges, pdfBlob, safeName } from './engine/basics';
 
 /** Tools that follow the same shape: choose files, set a few options, run. */
 export type Opts = Record<string, any>;
@@ -12,7 +12,11 @@ export interface Field {
   help?: string;
   show?: (o: Opts) => boolean;
 }
-export interface Result { outputs: Output[]; message: string; warn?: string; text?: string; list?: { title: string; items: string[] } }
+export interface Result { outputs: Output[]; message: string; warn?: string; text?: string; list?: { title: string; items: string[] };
+  /** Files that couldn't be done, and why. The others are still finished. */
+  failed?: { name: string; why: string }[];
+  /** Tools worth using on the result, best first. */
+  next?: string[] }
 export interface Spec {
   multiple?: boolean;
   /** Minimum number of files. 0 means it can run from typed input alone. */
@@ -20,6 +24,8 @@ export interface Spec {
   action: string;
   defaults: Opts;
   fields: Field[];
+  /** Warn before saving when a file is signed or very large. */
+  careful?: boolean;
   /** Show the real first page of the result while options change. */
   preview?: boolean;
   run: (files: File[], o: Opts, progress: Progress) => Promise<Result>;
@@ -51,6 +57,23 @@ const each = async (files: File[], progress: Progress, fn: (f: File, p: Progress
   }
   return { outputs, message: files.length === 1 ? 'Converted to PDF.' : `Converted ${files.length} files.` };
 };
+/** Like `each`, for tools where one bad file shouldn't stop the others: it is named in the result, with the reason. */
+export async function eachFile(files: File[], progress: Progress, fn: (f: File, p: Progress) => Promise<Output | Output[]>): Promise<{ outputs: Output[]; failed: { name: string; why: string }[] }> {
+  const outputs: Output[] = [], failed: { name: string; why: string }[] = [];
+  for (const [i, f] of files.entries()) {
+    const label = files.length > 1 ? `File ${i + 1} of ${files.length}: ${f.name}` : undefined;
+    progress(i / files.length, label);
+    try { outputs.push(...[await fn(f, (v, l) => progress((i + v) / files.length, label ?? l))].flat()); }
+    catch (e) {
+      progress(i / files.length, label); // stops here when cancelled
+      if (files.length === 1) throw e;
+      failed.push({ name: f.name, why: explain(e).message });
+    }
+  }
+  if (!outputs.length) throw new UserError(`None of these files could be used. ${failed.slice(0, 3).map((f) => `“${f.name}”: ${f.why}`).join(' ')}`);
+  return { outputs, failed };
+}
+const ownPaper: Field = { key: 'paper', type: 'choice', label: 'Paper', options: [['own', 'As in the file'], ['a4', 'A4'], ['letter', 'Letter']] };
 const officeFields = [paper, { ...turn, options: turn.options!.slice(1) }, margins];
 const officeDefaults = { paper: 'a4', orientation: 'portrait', margin: '48' };
 const single = (o: Output, message: string, text?: string): Result => ({ outputs: [o], message, text });
@@ -122,17 +145,46 @@ export const SPECS: Record<string, Spec> = {
       return { outputs, message: `${saved}% smaller: ${formatSize(before)} down to ${formatSize(after)}.` };
     },
   },
+  'split-by-size': {
+    action: 'Split PDF', careful: true, defaults: { limit: '20', own: 15 },
+    fields: [
+      { key: 'limit', type: 'choice', label: 'Largest size of each part', options: [['5', '5 MB'], ['10', '10 MB'], ['20', '20 MB'], ['25', '25 MB'], ['own', 'Other']], help: 'Email programs count an attachment as about a third larger than it is. For a 25 MB limit, 18 MB is safer.' },
+      { key: 'own', type: 'number', label: 'Size in MB', min: 0.05, max: 2000, show: (o) => o.limit === 'own' },
+    ],
+    run: async ([f], o, p) => {
+      const mb = Number(o.limit === 'own' ? o.own : o.limit), r = await (await import('./engine/parts')).sizeOutputs(f, mb, p), n = r.over.length;
+      return { outputs: r.outputs, message: `Split into ${r.outputs.length} parts${n ? '' : `, each under ${mb} MB`}.`, next: ['compress', 'merge'],
+        warn: n ? `${n === 1 ? `Page ${r.over[0]} is` : `Pages ${r.over.join(', ')} are each`} larger than ${mb} MB on ${n === 1 ? 'its' : 'their'} own, so ${n === 1 ? 'it was' : 'they were'} saved alone. Compress PDF can make ${n === 1 ? 'it' : 'them'} smaller.` : undefined };
+    },
+  },
   'n-up': {
-    action: 'Create sheets', preview: true, defaults: { layout: '2', border: true },
+    action: 'Create sheets', preview: true, defaults: { layout: '2', paper: 'a4', rtl: false, border: true },
     fields: [
       { key: 'layout', type: 'choice', label: 'Pages on each sheet', options: [['2', '2'], ['4', '4'], ['6', '6'], ['9', '9'], ['booklet', 'Booklet']] },
+      { key: 'paper', type: 'choice', label: 'Paper', options: [['a4', 'A4'], ['letter', 'Letter']] },
+      { key: 'rtl', type: 'check', label: 'Read from right to left, for Urdu or Arabic' },
       { key: 'border', type: 'check', label: 'Draw a thin line around each page', show: (o) => o.layout !== 'booklet' },
     ],
-    run: async ([f], o) => { const b = o.layout === 'booklet'; return single(pdf(f, b ? '-booklet' : `-${o.layout}-up`, await (await P()).nUp(f, b ? 'booklet' : Number(o.layout), o.border && !b)), b ? 'Booklet ready. Print double-sided, flipping on the short edge, then fold.' : 'Sheets ready to print.'); },
+    run: async ([f], o) => { const b = o.layout === 'booklet'; return single(pdf(f, b ? '-booklet' : `-${o.layout}-up`, await (await P()).nUp(f, b ? 'booklet' : Number(o.layout), o.border && !b, o.paper, o.rtl)), b ? `Booklet ready. Print double-sided, flipping on the short edge, then fold${o.rtl ? ' so the spine is on the right' : ''}.` : 'Sheets ready to print.'); },
   },
   repair: {
     action: 'Repair PDF', defaults: {}, fields: [],
     run: async ([f], _, p) => { const r = await (await P()).repair(f, p); return single(pdf(f, '-repaired', r.bytes), r.how); },
+  },
+  'invert-pdf': {
+    action: 'Invert colours', preview: true, careful: true, defaults: { look: 'full', photos: true, pages: '', flat: true },
+    prepare: async (f) => ({ marks: await (await import('./engine/layers')).hasMarks(f) }),
+    fields: [
+      { key: 'look', type: 'choice', label: 'Contrast', options: [['full', 'Full'], ['soft', 'Softer']], help: 'Full turns white into black. Softer turns it into dark grey, which is easier on the eyes.' },
+      { key: 'photos', type: 'check', label: 'Keep photos as they are' },
+      { key: 'pages', type: 'text', label: 'Pages', placeholder: 'All, or for example 1, 3-5' },
+      { key: 'flat', type: 'check', label: 'Make form boxes and comments part of the page, so they change too', show: (o) => o.marks },
+    ],
+    run: async ([f], o, p) => {
+      const n = (await loadPdf(f)).getPageCount(), only = o.pages.trim() ? new Set(parseRanges(o.pages, n).flat()) : null;
+      const r = await (await import('./engine/layers')).invertPdf(f, { soft: o.look === 'soft', photos: o.photos, flat: o.marks && o.flat, only }, p);
+      return { ...single(pdf(f, '-inverted', r.bytes), `${pages(r.pages)} inverted.${r.photos ? ` ${r.photos} photo${r.photos === 1 ? ' was' : 's were'} kept as ${r.photos === 1 ? 'it is' : 'they are'}.` : ''}`), warn: o.marks ? (o.flat ? 'Form boxes and comments are now part of the page, so the form can’t be filled in any more.' : 'Form boxes and comments weren’t changed, so dark text in them may be hard to read on a dark page.') : undefined, next: ['compress', 'grayscale-pdf'] };
+    },
   },
   watermark: {
     action: 'Add watermark', preview: true, defaults: { kind: 'text', text: 'CONFIDENTIAL', size: 64, scale: 40, angle: 45, opacity: 22, color: '#c81e1e', tiled: false },
@@ -268,12 +320,12 @@ export const SPECS: Record<string, Spec> = {
   'pdf-to-xlsx': { action: 'Convert to Excel', defaults: { sheets: 'pages' }, fields: [{ key: 'sheets', type: 'choice', label: 'Sheets', options: [['pages', 'One per page'], ['one', 'All in one']] }], run: async ([f], o, p) => single(await (await X()).toXlsx(f, o.sheets === 'one', p), 'Spreadsheet ready.') },
   'pdf-to-pptx': { action: 'Convert to PowerPoint', defaults: { mode: 'image' }, fields: [{ key: 'mode', type: 'choice', label: 'Slides as', options: [['image', 'Exact pictures'], ['text', 'Editable text']], help: 'Editable text leaves out pictures and backgrounds.' }], run: async ([f], o, p) => single(await (await X()).toPptx(f, o.mode, p), 'Presentation ready.') },
   'pdf-to-images': {
-    action: 'Convert to images', defaults: { format: 'jpeg', dpi: '150', range: '' },
+    action: 'Convert to images', defaults: { format: 'jpeg', one: 'yes', dpi: '150', range: '' },
     fields: [
-      { key: 'format', type: 'choice', label: 'Format', options: [['jpeg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP']] }, { key: 'dpi', type: 'choice', label: 'Quality', options: [['96', 'Screen'], ['150', 'Good'], ['300', 'Print']] },
+      { key: 'format', type: 'choice', label: 'Format', options: [['jpeg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP'], ['tiff', 'TIFF']] }, { key: 'one', type: 'choice', label: 'Save as', options: [['yes', 'One file with every page'], ['no', 'One file for each page']], show: (o) => o.format === 'tiff' }, { key: 'dpi', type: 'choice', label: 'Quality', options: [['96', 'Screen'], ['150', 'Good'], ['300', 'Print']] },
       { key: 'range', type: 'text', label: 'Pages', placeholder: 'All pages', help: 'For example 1-3, 7.' },
     ],
-    run: async ([f], o, p) => { const n = o.range.trim() ? parseRanges(o.range, (await loadPdf(f)).getPageCount()).flat() : undefined; const outputs = await (await X()).toImages(f, { format: o.format, dpi: Number(o.dpi), pages: n }, p); return { outputs, message: `Saved ${pages(outputs.length)} as images.` }; },
+    run: async ([f], o, p) => { const n = o.range.trim() ? parseRanges(o.range, (await loadPdf(f)).getPageCount()).flat() : undefined; if (o.format === 'tiff') { const outputs = await (await import('./engine/tiffpdf')).pdfToTiff(f, { dpi: Number(o.dpi), one: o.one === 'yes', pages: n }, p); return { outputs, message: o.one === 'yes' ? 'Saved as one TIFF file with every page you chose.' : `Saved ${pages(outputs.length)} as TIFF files.` }; } const outputs = await (await X()).toImages(f, { format: o.format, dpi: Number(o.dpi), pages: n }, p); return { outputs, message: `Saved ${pages(outputs.length)} as images.` }; },
   },
   'extract-images': { action: 'Find images', defaults: { min: 32 }, fields: [{ key: 'min', type: 'number', label: 'Skip anything smaller than (px)', min: 1, max: 2000 }], run: async ([f], o, p) => { const outputs = await (await X()).extractImages(f, o.min, p); return { outputs, message: `Found ${outputs.length} image${outputs.length === 1 ? '' : 's'}.` }; } },
   'pdf-to-txt': { action: 'Get the text', defaults: { dividers: false }, fields: [{ key: 'dividers', type: 'check', label: 'Mark where each page starts' }], run: async ([f], o, p) => { const r = await (await X()).toTxt(f, o.dividers, p), t = await r.blob.text(); return single(r, `${t.split(/\s+/).filter(Boolean).length.toLocaleString()} words.`, t); } },
@@ -284,6 +336,41 @@ export const SPECS: Record<string, Spec> = {
     multiple: true, action: 'Create PDF', defaults: { page: 'a4', orientation: 'auto', margin: '0' },
     fields: [{ key: 'page', type: 'select', label: 'Page size', options: [['fit', 'Same as each image'], ...PAPERS] }, { ...turn, show: (o) => o.page !== 'fit' }, { ...margins, options: [['0', 'None'], ['24', 'Small'], ['48', 'Large']] }],
     run: async (files, o, p) => single({ name: files.length === 1 ? `${baseName(files[0].name)}.pdf` : 'images.pdf', blob: pdfBlob(await (await I()).imagesToPdf(files, { ...o, margin: Number(o.margin) } as any, p)) }, `${files.length} image${files.length === 1 ? '' : 's'}, one PDF.`),
+  },
+  'tiff-to-pdf': {
+    multiple: true, action: 'Convert to PDF', defaults: { join: 'yes', page: 'own', exact: false },
+    fields: [
+      { key: 'join', type: 'choice', label: 'Several TIFFs become', options: [['yes', 'One PDF'], ['no', 'Separate PDFs']] },
+      { key: 'page', type: 'choice', label: 'Page size', options: [['own', 'As stored'], ['a4', 'A4'], ['letter', 'Letter']], help: '“As stored” uses the real size kept in the file. If there isn’t one, the page is made to fit A4.' },
+      { key: 'exact', type: 'check', label: 'Keep every dot of large photos, which makes a bigger file' },
+    ],
+    run: async (files, o, p) => { const r = await (await import('./engine/tiffpdf')).tiffsToPdf(files, { join: o.join === 'yes', page: o.page, exact: o.exact }, p); return { outputs: r.outputs, failed: r.failed.length ? r.failed : undefined, message: `${pages(r.pages)} converted to PDF.`, warn: r.notes.join(' ') || undefined, next: ['ocr', 'straighten-pdf', 'compress'] }; },
+  },
+  'eml-to-pdf': {
+    multiple: true, action: 'Convert to PDF', defaults: { join: 'no', add: false, paper: 'a4' },
+    fields: [
+      { key: 'join', type: 'choice', label: 'Several emails become', options: [['no', 'Separate PDFs'], ['yes', 'One PDF, by date']] },
+      { key: 'paper', type: 'choice', label: 'Paper', options: [['a4', 'A4'], ['letter', 'Letter']] },
+      { key: 'add', type: 'check', label: 'Add attached PDFs and pictures after the message' },
+    ],
+    run: async (files, o, p) => { const r = await (await import('./engine/mail')).emailsToPdf(files, { join: o.join === 'yes', add: o.add, paper: o.paper, setup: await setup({ paper: o.paper, margin: 48 }) }, p); return { outputs: r.outputs, failed: r.failed.length ? r.failed : undefined, message: r.message, warn: r.notes.join(' ') || undefined }; },
+    also: { action: 'Save attachments as a ZIP', help: 'They’re saved as they are, without being opened or checked for viruses.', run: async (files, p) => { const r = await (await import('./engine/mail')).attachmentsZip(files, p); return { outputs: [r.output], message: `${r.count === 1 ? 'One attachment' : `${r.count} attachments`} saved. They haven’t been checked for viruses, so only open files from people you trust.` }; } },
+  },
+  'rtf-to-pdf': {
+    multiple: true, action: 'Convert to PDF', defaults: { paper: 'own' }, fields: [ownPaper],
+    run: async (files, o, p) => { const { rtfToPdf } = await import('./engine/rtf'), notes = new Set<string>(), r = await eachFile(files, p, async (f, q) => { const x = await rtfToPdf(f, { paper: o.paper }, q); x.notes.forEach((n) => notes.add(n)); return { name: `${baseName(f.name)}.pdf`, blob: pdfBlob(x.bytes) }; }); return { ...r, message: files.length === 1 ? 'Converted to PDF.' : `Converted ${r.outputs.length} of ${files.length} files.`, warn: [...notes].join(' ') || undefined }; },
+  },
+  'odt-to-pdf': {
+    multiple: true, action: 'Convert to PDF', defaults: { paper: 'own' }, fields: [ownPaper],
+    run: async (files, o, p) => { const { odtToPdf } = await import('./engine/odf'), notes = new Set<string>(), r = await eachFile(files, p, async (f, q) => { const x = await odtToPdf(f, { paper: o.paper }, q); x.notes.forEach((n) => notes.add(n)); return { name: `${baseName(f.name)}.pdf`, blob: pdfBlob(x.bytes) }; }); return { ...r, message: files.length === 1 ? 'Converted to PDF.' : `Converted ${r.outputs.length} of ${files.length} files.`, warn: [...notes].join(' ') || undefined }; },
+  },
+  'mobi-to-pdf': {
+    multiple: true, action: 'Convert to PDF', defaults: { paper: 'a5' }, fields: [paper],
+    run: async (files, o, p) => { const s = await setup(o), { mobiToPdf } = await import('./engine/mobi'), notes = new Set<string>(), r = await eachFile(files, p, async (f, q) => { const x = await mobiToPdf(f, { ...s, margin: undefined }, q); x.notes.forEach((n) => notes.add(n)); return { name: `${baseName(f.name)}.pdf`, blob: pdfBlob(x.bytes) }; }); return { ...r, message: files.length === 1 ? 'Converted to PDF.' : `Converted ${r.outputs.length} of ${files.length} files.`, warn: [...notes].join(' ') || undefined }; },
+  },
+  'odp-to-pdf': {
+    multiple: true, action: 'Convert to PDF', defaults: {}, fields: [],
+    run: async (files, _o, p) => { const { odpToPdf } = await import('./engine/odf'), notes = new Set<string>(), r = await eachFile(files, p, async (f, q) => { const x = await odpToPdf(f, q); x.notes.forEach((n) => notes.add(n)); return { name: `${baseName(f.name)}.pdf`, blob: pdfBlob(x.bytes) }; }); return { ...r, message: files.length === 1 ? 'Converted to PDF.' : `Converted ${r.outputs.length} of ${files.length} files.`, warn: [...notes].join(' ') || undefined }; },
   },
   'docx-to-pdf': { multiple: true, action: 'Convert to PDF', defaults: officeDefaults, fields: officeFields, run: async (files, o, p) => { const s = await setup(o), { docxToPdf } = await I(); return { ...(await each(files, p, (f, q) => docxToPdf(f, s, q))), warn: 'Headings, lists, tables and pictures are kept. Columns, headers and exact fonts aren’t.' }; } },
   'markdown-to-pdf': { multiple: true, action: 'Convert to PDF', defaults: officeDefaults, fields: officeFields, run: async (files, o, p) => { const s = await setup(o), { markdownToPdf } = await I(); return each(files, p, (f, q) => markdownToPdf(f, s, q)); } },

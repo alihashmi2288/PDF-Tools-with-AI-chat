@@ -24,6 +24,16 @@ export { formatSize } from './size';
 
 export const pdfBlob = (bytes: Uint8Array) => new Blob([bytes as BlobPart], { type: 'application/pdf' });
 
+/**
+ * Whether a PDF holds a digital signature. The place of a signature is filled in after the rest is written, so its byte
+ * range is always stored as plain text and can be found without opening the document.
+ */
+export async function isSigned(file: Blob): Promise<boolean> {
+  const b = new Uint8Array(await file.arrayBuffer()), w = [...'/ByteRange'].map((c) => c.charCodeAt(0));
+  for (let i = b.indexOf(w[0]); i >= 0; i = b.indexOf(w[0], i + 1)) if (w.every((c, k) => b[i + k] === c)) return true;
+  return false;
+}
+
 /** Lets the browser paint between units of heavy work. */
 export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 

@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFPageLeaf, PDFRef, PDFPage, PDFStream, degrees } from 'pdf-lib';
+import { type BlendMode, PDFArray, PDFDict, PDFDocument, PDFName, PDFPageLeaf, PDFRef, PDFPage, PDFStream, degrees, rgb } from 'pdf-lib';
 import {
   Family, Progress, UserError, baseName, breathe, canvasBlob, centredOrigin, embedAnyImage, inVisualSpace,
   loadPdf, prepareText, visualGeometry, visualRectToUser,
@@ -143,23 +143,23 @@ export async function watermark(src: Src, o: WatermarkOpts) {
 // ---- layout ----------------------------------------------------------------
 
 /** Embeds a page as displayed (rotation applied) and returns a draw function. */
-async function embedVisual(out: PDFDocument, page: PDFPage) {
+export async function embedVisual(out: PDFDocument, page: PDFPage) {
   const { width, height } = visualGeometry(page);
   const b = page.getCropBox();
   const e = await out.embedPage(page, { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height });
   const rot = (((Math.round(page.getRotation().angle / 90) * 90) % 360) + 360) % 360;
   return {
-    width, height,
-    draw(dest: PDFPage, x: number, y: number, w: number, h: number) {
+    width, height, ref: e.ref,
+    draw(dest: PDFPage, x: number, y: number, w: number, h: number, look: { opacity?: number; blendMode?: BlendMode } = {}) {
       const flip = rot === 90 || rot === 270;
       const at = rot === 90 ? { x, y: y + h } : rot === 180 ? { x: x + w, y: y + h } : rot === 270 ? { x: x + w, y } : { x, y };
-      dest.drawPage(e, { ...at, width: flip ? h : w, height: flip ? w : h, rotate: degrees(-rot) });
+      dest.drawPage(e, { ...at, width: flip ? h : w, height: flip ? w : h, rotate: degrees(-rot), ...look });
     },
   };
 }
 
 /** pdf-lib can't embed a page that has no content stream. */
-const isBlank = (p: PDFPage) => !p.node.Contents();
+export const isBlank = (p: PDFPage) => !p.node.Contents();
 
 export async function resizePages(src: Src, W: number, H: number, mode: string, matchOrientation: boolean) {
   if (!(W >= 36 && H >= 36 && W <= 14400 && H <= 14400)) throw new UserError('Page sides must be between 0.5 and 200 inches.');
@@ -180,12 +180,12 @@ export async function resizePages(src: Src, W: number, H: number, mode: string, 
   return out.save();
 }
 
-export async function nUp(src: Src, perSheet: number | 'booklet', border: boolean) {
+export async function nUp(src: Src, perSheet: number | 'booklet', border: boolean, paper: 'a4' | 'letter' = 'a4', rtl = false) {
   const doc = await loadPdf(src);
   const out = await PDFDocument.create();
   let order: (PDFPage | null)[] = doc.getPages();
   const first = visualGeometry(doc.getPage(0));
-  const A = [595.28, 841.89];
+  const A = paper === 'letter' ? [612, 792] : [595.28, 841.89];
   let cols: number, rows: number;
   if (perSheet === 'booklet') {
     const n = Math.ceil(order.length / 4) * 4;
@@ -209,9 +209,9 @@ export async function nUp(src: Src, perSheet: number | 'booklet', border: boolea
     if (!page || isBlank(page)) continue;
     const v = await embedVisual(out, page);
     const k = Math.min(cw / v.width, ch / v.height), w = v.width * k, h = v.height * k;
-    const x = m + (cell % cols) * (cw + gap) + (cw - w) / 2, y = H - m - ch - Math.floor(cell / cols) * (ch + gap) + (ch - h) / 2;
+    const col = rtl ? cols - 1 - (cell % cols) : cell % cols, x = m + col * (cw + gap) + (cw - w) / 2, y = H - m - ch - Math.floor(cell / cols) * (ch + gap) + (ch - h) / 2;
     v.draw(sheet!, x, y, w, h);
-    if (border) sheet!.drawRectangle({ x, y, width: w, height: h, borderWidth: 0.5, borderOpacity: 0.35 });
+    if (border) sheet!.drawRectangle({ x, y, width: w, height: h, borderColor: rgb(0, 0, 0), borderWidth: 0.5, borderOpacity: 0.35 });
   }
   return out.save();
 }

@@ -1,12 +1,13 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { Check, Copy, Download, FileText, Package } from 'lucide-react';
-import { Output, Progress, UserError, explain, formatSize, zip } from '@/lib/engine/basics';
+import { Check, ChevronLeft, ChevronRight, Copy, Download, FileText, Package } from 'lucide-react';
+import { Output, Progress, UserError, explain, formatSize, isSigned, zip } from '@/lib/engine/basics';
 import { extOf, toolBySlug, toolPath, toolsFor } from '@/lib/tools';
 import { useApp } from '@/components/shell/Providers';
 import { ToolIcon } from '@/components/shell/ToolIcon';
 import type { Result } from '@/lib/specs';
+import { FileDrop } from './FileDrop';
 
 export function download(o: Output) {
   const url = URL.createObjectURL(o.blob), a = document.createElement('a');
@@ -100,20 +101,109 @@ function Preview({ output }: { output: Output }) {
   return src ? <img src={src} alt={`First page of ${output.name}`} className="max-h-96 max-w-full border border-line bg-white" /> : <FileText aria-hidden className="size-16 text-soft" strokeWidth={1} />;
 }
 
+/** Said before anything is saved: a change breaks a digital signature, and a huge file may be too much for the device. */
+export function FileNotes({ files }: { files: File[] }) {
+  const [signed, setSigned] = useState<File[]>([]);
+  const pdfs = files.filter((f) => extOf(f.name) === 'pdf'), key = pdfs.map((f) => `${f.name}|${f.size}|${f.lastModified}`).join('/'), now = useRef(pdfs);
+  useEffect(() => { now.current = pdfs; });
+  useEffect(() => {
+    let live = true;
+    (async () => { const found: File[] = []; for (const f of now.current) { if (!live) return; if (await isSigned(f).catch(() => false)) found.push(f); } if (live) setSigned(found); })();
+    return () => { live = false; };
+  }, [key]);
+  const big = files.filter((f) => f.size > 250e6), names = (l: File[]) => (files.length === 1 ? 'This file' : l.length === 1 ? `“${l[0].name}”` : `${l.length} of these files`);
+  return <>
+    {signed.length > 0 && <p className="note" data-testid="signed">{files.length === 1 ? 'This PDF is digitally signed.' : `${names(signed)} ${signed.length === 1 ? 'is' : 'are'} digitally signed.`} Saving a changed copy makes the signature invalid in that copy. Your original stays as it is.</p>}
+    {big.length > 0 && <p className="note">{names(big)} {big.length === 1 || files.length === 1 ? 'is' : 'are'} very large, so this may be slow or run out of memory on this device.</p>}
+  </>;
+}
+
+/** A small picture of a page, drawn when it comes near the screen. */
+export function Thumb({ pdf, index, size = 260, className = '', style }: { pdf: PDFDocumentProxy | null | undefined; index: number; size?: number; className?: string; style?: React.CSSProperties }) {
+  const [ref, near] = useNear<HTMLSpanElement>();
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    if (!near || !pdf) return;
+    let live = true, url: string | undefined;
+    import('@/lib/engine/pdfjs').then(async ({ thumbnail }) => { url = await thumbnail(await pdf.getPage(index + 1), size); if (live) setSrc(url); else URL.revokeObjectURL(url); }).catch(() => {});
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [near, pdf, index, size]);
+  return (
+    <span ref={ref} className="grid h-full w-full min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src ? <img src={src} alt="" draggable={false} className={`max-h-full max-w-full border border-line ${className}`} style={style} />
+        : <span className={`block aspect-[1/1.41] h-full border border-line bg-white ${pdf ? 'opacity-40' : ''}`} />}
+    </span>
+  );
+}
+
+/** Which page is on show, with buttons either side. */
+export function Pager({ at, count, set, label = 'Page shown' }: { at: number; count: number; set: (n: number) => void; label?: string }) {
+  const [raw, setRaw] = useState('');
+  return (
+    <div className="flex items-center gap-1.5">
+      <button type="button" className="btn btn-sm btn-icon" aria-label="Previous page" disabled={at <= 0} onClick={() => set(at - 1)}><ChevronLeft /></button>
+      <label className="flex items-center gap-1.5"><span className="sr-only">{label}</span><input type="number" inputMode="numeric" min={1} max={count} className="field !min-h-9 !w-20 text-center" value={raw || at + 1} onChange={(e) => { const v = Number(e.target.value); if (v >= 1 && v <= count) { setRaw(''); set(v - 1); } else setRaw(e.target.value || ' '); }} onBlur={() => setRaw('')} /><span className="whitespace-nowrap text-soft">of {count}</span></label>
+      <button type="button" className="btn btn-sm btn-icon" aria-label="Next page" disabled={at >= count - 1} onClick={() => set(at + 1)}><ChevronRight /></button>
+    </div>
+  );
+}
+
+/** Shows a page of what a tool would save. `make` runs again shortly after any of `deps` change. */
+export function ResultPreview({ make, deps, caption, alt = 'Preview of the result' }: { make: () => Promise<{ blob: Blob; page?: number } | null>; deps: unknown[]; caption?: React.ReactNode; alt?: string }) {
+  const [src, setSrc] = useState<string>(), [stale, setStale] = useState(true), [note, setNote] = useState('');
+  const last = useRef<string | undefined>(undefined), fn = useRef(make);
+  useEffect(() => { fn.current = make; });
+  useEffect(() => {
+    let live = true;
+    setStale(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await fn.current();
+        if (!live || !r) return;
+        const { openPdf, thumbnail } = await import('@/lib/engine/pdfjs'), pdf = await openPdf(r.blob), url = await thumbnail(await pdf.getPage((r.page ?? 0) + 1), 900);
+        await pdf.destroy();
+        if (!live) return URL.revokeObjectURL(url);
+        if (last.current) URL.revokeObjectURL(last.current);
+        last.current = url; setSrc(url); setNote(''); setStale(false);
+      } catch (e) { if (live) { setNote(explain(e).message); setStale(false); } }
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  useEffect(() => () => { if (last.current) URL.revokeObjectURL(last.current); }, []);
+  return (
+    <figure className="grid justify-items-center gap-2 rounded-md bg-well p-4" aria-busy={stale}>
+      {note ? <p className="py-10 text-soft">{note}</p> : src
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img data-testid="preview" data-ready={!stale} src={src} alt={alt} className={`max-h-[70dvh] max-w-full border border-line bg-white transition-opacity ${stale ? 'opacity-60' : ''}`} />
+        : <p className="py-24 text-soft">Drawing a preview</p>}
+      {src && !note && caption && <figcaption className="text-center text-sm text-soft">{caption}</figcaption>}
+    </figure>
+  );
+}
+
+/** One of two named places for a file, as in “your letter” and “the letterhead”. */
+export function FileSlot({ title, file, onFile, onClear }: { title: string; file?: File; onFile: (f: File) => void; onClear: () => void }) {
+  return <section className="min-w-0"><h2 className="mb-2 text-lg">{title}</h2>{file ? <div className="sheet flex items-center gap-3 p-4"><FileText aria-hidden className="size-5 shrink-0 text-soft" /><span className="min-w-0 flex-1 truncate font-medium" title={file.name}>{file.name}</span><span className="shrink-0 text-sm text-soft">{formatSize(file.size)}</span><button type="button" className="btn btn-sm" aria-label={`Change ${file.name}`} onClick={onClear}>Change</button></div> : <FileDrop exts={['pdf']} onFiles={(f) => onFile(f[0])} />}</section>;
+}
+
 const NEXT = ['compress', 'merge', 'edit', 'sign', 'page-numbers', 'protect', 'organize', 'pdf-to-docx', 'redact', 'ocr'];
 export function Results({ result, slug, onBack, onReset, children }: { result: Result; slug: string; onBack?: () => void; onReset: () => void; children?: React.ReactNode }) {
   const { send } = useApp();
-  const { outputs, message, warn, text, list } = result;
+  const { outputs, message, warn, text, list, failed, next: after } = result;
   const [all, setAll] = useState(false);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus(); }, []);
   const first = outputs[0];
-  const next = first ? toolsFor(first.name).filter((t) => t.slug !== slug && NEXT.includes(t.slug)).sort((a, b) => NEXT.indexOf(a.slug) - NEXT.indexOf(b.slug)).slice(0, 6) : [];
+  const order = [...(after ?? []), ...NEXT];
+  const next = first ? toolsFor(first.name).filter((t) => t.slug !== slug && order.includes(t.slug)).sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug)).slice(0, 6) : [];
   return (
     <section data-testid="result" className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="sheet lift grid content-start gap-5 p-6 sm:p-8">
         <h2 ref={head} tabIndex={-1} className="text-2xl outline-none"><span className="hl">Done.</span> {message}</h2>
         {warn && <p className="note">{warn}</p>}
+        {failed && failed.length > 0 && <div data-testid="failed"><h3 className="mb-2 text-base text-bad">{failed.length === 1 ? 'One file wasn’t done' : `${failed.length} files weren’t done`}</h3><ul className="list-disc space-y-1 pl-5">{failed.map((f, i) => <li key={i} className="[overflow-wrap:anywhere]"><span className="font-medium">{f.name}</span>: {f.why}</li>)}</ul></div>}
         {list && <div><h3 className="mb-2 text-base">{list.title}</h3><ul className="list-disc space-y-1 pl-5">{list.items.map((t, i) => <li key={i} dir="auto" className="[overflow-wrap:anywhere]">{t}</li>)}</ul></div>}
         <div className="flex flex-wrap gap-3">
           {outputs.length === 1 ? <button className="btn btn-main min-h-12 px-6 text-base" onClick={() => download(first)}><Download />Download</button>
