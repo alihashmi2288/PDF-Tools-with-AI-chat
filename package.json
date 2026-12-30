@@ -29,11 +29,11 @@
     "dompurify": "^3.5.2",
     "jszip": "^3.10.2",
     "lucide-react": "^0.554.0",
-    "mammoth": "^1.8.0",
+    "mammoth": "^1.13.1",
     "marked": "^15.0.4",
-    "next": "^16.0.3",
+    "next": "^16.5.3",
     "next-themes": "^0.4.6",
-    "papaparse": "^5.4.1",
+    "papaparse": "^5.7.2",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.8.69",
     "pkijs": "^4.0.1",
@@ -54,10 +54,15 @@
     "@types/papaparse": "^5",
     "@types/react": "^18",
     "@types/react-dom": "^18",
-    "baseline-browser-mapping": "^2.9.11",
+    "baseline-browser-mapping": "^2.11.46",
     "eslint": "^8",
     "eslint-config-next": "15.0.3",
     "tailwindcss": "^4.0.0-alpha.20",
     "typescript": "^5"
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "^2.4.0"
+    }
   }
 }
