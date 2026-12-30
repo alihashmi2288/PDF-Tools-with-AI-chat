@@ -138,7 +138,8 @@ const office = (n: string) => fx(`office/${n}`), real = (n: string) => sample(`o
 const on = async (b: Uint8Array, n: number) => (await items(b))[n - 1];
 /** Opens the tool, converts the files, and checks that nothing outside this site was asked for. */
 async function convert(page: import('@playwright/test').Page, slug: string, files: string[]) {
-  const out: string[] = []; page.on('request', (r) => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) out.push(r.url()); });
+  const out: string[] = [], home = new URL(test.info().project.use.baseURL!).origin; // Vercel's toolbar is only on previews, as in helpers.ts
+  page.on('request', (r) => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol) && u.origin !== home && !(process.env.PW_STATE && u.origin === 'https://vercel.live')) out.push(r.url()); });
   await page.goto(`/tools/${slug}`); await page.getByTestId('file').first().setInputFiles(files); await run(page, 'Convert to PDF');
   const got = await save(page); expect(out).toEqual([]); expect(await page.evaluate(() => (window as unknown as { HACKED?: number }).HACKED)).toBeUndefined(); return { ...got, text: await read(got.bytes), size: (await PDFDocument.load(got.bytes)).getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]) };
 }
