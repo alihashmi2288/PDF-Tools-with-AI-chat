@@ -76,13 +76,17 @@ export async function htmlToPdf(html: string, setup: PageSetup = {}, progress?: 
     const doc = await PDFDocument.create();
     if (setup.title) doc.setTitle(setup.title);
     const under = setup.under ? new UnderText(doc) : null, { items, solid, forced, tops, jumps } = await collect(doc, dom, win, pageH, setup, under);
-    const end = Math.max(0, ...items.map((i) => i.bottom));
+    const end = items.reduce((m, i) => Math.max(m, i.bottom), 0); // a whole book has too many to pass to Math.max at once
+    // Tall letters can start a little above the line they stand on, so what can't be cut goes by where its body is, not its top edge.
+    const body = (it: Item) => (it.split ? it.top : it.top + Math.min((it.bottom - it.top) / 2, 20)), within = (it: Item, a: number, b: number) => it.bottom > a && body(it) < b && (it.split || !a || body(it) >= a);
 
     solid.sort((a, b) => a[0] - b[0]);
     let y0 = 0, guard = 0; const spans: [number, number][] = [];
     do {
       let cut = y0 + pageH;
       const f = forced.find((v) => v > y0 + 1 && v < cut + 1);
+      // Text that ended right at the foot of a page can leave nothing but its margin for the next one. That isn't worth a page, unless a page break put it there.
+      if (f !== undefined && spans.length && !forced.some((v) => Math.abs(v - y0) < 1.5) && !items.some((it) => within(it, y0, f))) { spans[spans.length - 1][1] = y0 = f; continue; }
       if (f !== undefined) cut = f;
       else if (cut < end) {
         for (let moved = true; moved; ) {
@@ -93,9 +97,7 @@ export async function htmlToPdf(html: string, setup: PageSetup = {}, progress?: 
       const page = doc.addPage([W, H]);
       const slice: [number, number] = [y0, Math.min(cut, y0 + pageH)];
       for (const it of items) {
-        // Tall letters can start a little above the line they stand on, so what can't be cut goes by where its body is, not its top edge.
-        const at = it.split ? it.top : it.top + Math.min((it.bottom - it.top) / 2, 20);
-        if (it.bottom <= y0 || at >= cut || (!it.split && y0 && at < y0)) continue;
+        if (!within(it, y0, cut)) continue;
         await it.paint(page, (v) => mL + v * k, (v) => H - mT - (v - y0) * k, k, slice);
       }
       progress?.(Math.min(1, cut / Math.max(1, end)), `Page ${doc.getPageCount()}`);

@@ -90,6 +90,7 @@ const BUILT: Tool[] = [
   { slug: 'csv-to-pdf', name: 'CSV to PDF', desc: 'Rows and columns as a printable table.', cat: 'to', icon: 'Table', find: 'data table tsv', takes: ['csv', 'tsv'] },
   { slug: 'json-to-pdf', name: 'JSON or XML to PDF', desc: 'Structured data as a readable report.', cat: 'to', icon: 'Braces', find: 'data report api', takes: ['json', 'xml'] },
   { slug: 'epub-to-pdf', name: 'EPUB to PDF', desc: 'Print or share an e-book as pages.', cat: 'to', icon: 'BookOpenText', find: 'ebook', takes: ['epub'] },
+  { slug: 'mobi-to-pdf', name: 'MOBI to PDF', desc: 'Turn MOBI and AZW3 e-books into PDFs you can read anywhere.', cat: 'to', icon: 'BookOpen', find: 'kindle ebook book azw azw3 prc amazon', takes: ['mobi', 'azw3', 'azw', 'prc'] },
   { slug: 'svg-pdf', name: 'SVG and PDF', desc: 'Convert SVG drawings to PDF, or PDF pages to SVG.', cat: 'to', icon: 'Shapes', find: 'vector illustrator', takes: ['svg', 'pdf'] },
 
   { slug: 'sign', name: 'Sign PDF', desc: 'Draw, type or upload a signature and place it.', cat: 'secure', icon: 'Signature', find: 'esign signature initials date' },
@@ -110,8 +111,8 @@ const BUILT: Tool[] = [
   { slug: 'study-ai', name: 'Flashcards and quiz', desc: 'Turn notes or a chapter into revision material.', cat: 'ai', icon: 'GraduationCap', find: 'study anki exam' },
 ];
 
-/** Built, but kept off the whole site until they've been tried for real: scanning on an iPhone and an Android phone, summaries with a working Google key. Take one out of here to put it on the site. */
-const WAITING = ['scan-to-pdf', 'summarize-pdf'];
+/** Built, but kept off the whole site until it's been tried for real: scanning on an iPhone and an Android phone. Take one out of here to put it on the site. */
+const WAITING = ['scan-to-pdf'];
 export const TOOLS = BUILT.filter((t) => !WAITING.includes(t.slug));
 
 export const toolPath = (t: Tool) => t.path ?? `/tools/${t.slug}`;

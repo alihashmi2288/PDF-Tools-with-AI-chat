@@ -75,6 +75,13 @@ test.describe('AI screens, with a stand-in for the AI', () => {
     await open(page, 'translate', 'big.pdf'); await page.getByRole('button', { name: 'Translate', exact: true }).click(); await expect(page.locator('article p[dir=rtl]').first()).toBeVisible({ timeout: 40_000 });
     expect(calls).toBeGreaterThan(1); expect(all).toContain('Long page 120');
   });
+  test('told to slow down, a long job waits and carries on with nothing lost; Cancel stops it', async ({ page }) => {
+    const sent: string[] = []; let busy = 1;
+    await page.route('**/api/ai/translate', (r) => { const t = r.request().postDataJSON().text as string; if (sent.length === 1 && busy-- > 0) return r.fulfill({ status: 429, headers: { 'Retry-After': '3' }, json: { error: 'Slow down.' } }); sent.push(t); return r.fulfill({ json: { paragraphs: [{ kind: 'text', original: 'a', translated: `part ${sent.length}` }] } }); });
+    await open(page, 'translate', 'big.pdf'); await page.getByRole('button', { name: 'Translate', exact: true }).click(); await expect(page.getByText('The AI needs a short pause. Carrying on in')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('article p').first()).toBeVisible({ timeout: 40_000 }); expect(new Set(sent).size).toBe(sent.length); expect(sent.join('')).toContain('Long page 120'); await expect(page.locator('article p')).toHaveCount(sent.length);
+    sent.length = 0; busy = 1; await page.getByRole('button', { name: 'Translate', exact: true }).click(); await expect(page.getByText('The AI needs a short pause. Carrying on in')).toBeVisible({ timeout: 30_000 }); await page.getByRole('button', { name: 'Cancel' }).click(); await page.waitForTimeout(4500); expect(sent.length).toBe(1);
+  });
   test('invoice totals use the invoice’s own tax', async ({ page }) => {
     await page.route('**/api/ai/extract-invoice', (r) => r.fulfill({ json: { vendor: 'V', vendorTaxId: '', customer: '', number: '1', date: '', due: '', currency: 'USD', items: [{ description: 'A', quantity: 2, unitPrice: 10, total: 20 }], subtotal: 20, tax: 3, discount: 0, shipping: 0, total: 23 } }));
     await open(page, 'invoice-extractor', 'report.pdf'); await page.getByRole('button', { name: 'Read this invoice' }).click();

@@ -9,6 +9,15 @@ import { expect, fx, items, open, pages, read, run, save, test } from './helpers
 const N = PDFName.of, sample = (n: string) => path.join(__dirname, 'samples', n), alert = (page: import('@playwright/test').Page) => page.getByRole('main').getByRole('alert');
 const unzip = async (b: Uint8Array) => { const z = await JSZip.loadAsync(b); return Promise.all(Object.keys(z.files).sort().map(async (name) => ({ name, bytes: await z.files[name].async('uint8array') }))); };
 
+const fromHtml = async (page: import('@playwright/test').Page, html: string) => { await page.goto('/tools/html-to-pdf'); await page.getByTestId('file').first().setInputFiles({ name: 'book.html', mimeType: 'text/html', buffer: Buffer.from(html) }); await page.getByRole('button', { name: 'Convert to PDF', exact: true }).click(); await expect(page.getByTestId('result')).toBeVisible({ timeout: 200_000 }); return read((await save(page)).bytes); };
+test('HTML to PDF: a whole book’s worth of pieces', async ({ page }) => {
+  test.setTimeout(260_000);
+  const many = (await fromHtml(page, `<p>${'<i>a</i> '.repeat(140_000)}</p><p>The last words.</p>`)).join(' '); expect(many).toContain('The last words.'); expect(many.match(/a/g)!.length).toBeGreaterThan(139_999);
+});
+test('HTML to PDF: no blank page where a chapter ends at the foot of one, unless it was asked for', async ({ page }) => {
+  test.setTimeout(120_000);
+  for (let h = 600; h <= 1000; h += 50) { const t = await fromHtml(page, `<div style="height:${h}px">One</div><p style="margin-bottom:400px">Two</p><div style="break-before:page">Three</div><div style="break-before:page;height:30px"></div><div style="break-before:page">Four</div>`), blank = t.map((x, i) => (x.trim() ? 0 : i)).filter(Boolean); expect(blank, `${h}: only the page left blank on purpose`).toEqual([t.findIndex((x) => x.includes('Three')) + 1]); expect(t.join(' ').replace(/\s+/g, ' ').trim()).toBe('One Two Three Four'); }
+});
 test('HTML to PDF: letters taller than their line are kept, on the page they belong to', async ({ page }) => {
   await page.goto('/tools/html-to-pdf'); const h = 'font-size:40px;line-height:0.5;margin:0 0 20px';
   await page.getByTestId('file').first().setInputFiles({ name: 'tall.html', mimeType: 'text/html', buffer: Buffer.from(`<!doctype html><meta charset="utf-8"><h1 style="${h}">Opening title</h1><p>First words</p><h1 style="${h};break-before:page">Second title</h1><p>Next words</p><h1 style="${h};break-before:page">会議のお知らせ third</h1><p>Last words</p>`) });

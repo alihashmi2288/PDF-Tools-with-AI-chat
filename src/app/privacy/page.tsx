@@ -41,7 +41,7 @@ export default function PrivacyPage() {
       </ul>
       <p className="mt-3">The site is hosted by Vercel. As with any website, the host receives your IP address and the address of each page you open.</p>
       <H>Questions</H>
-      <p>Contact details are on the <Link href="/about" className="underline">About page</Link>. This page was last updated on 30 December 2026.</p>
+      <p>Contact details are on the <Link href="/about" className="underline">About page</Link>. This page was last updated on 1 January 2027.</p>
     </div>
   );
 }

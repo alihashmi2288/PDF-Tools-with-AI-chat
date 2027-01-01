@@ -74,3 +74,9 @@ export async function insides(b: Uint8Array) {
   const all = (await PDFDocument.load(b)).context.enumerateIndirectObjects().map(([, o]) => { let s = o.toString(); if (o instanceof PDFRawStream) try { s += Buffer.from(decodePDFRawStream(o).decode()).toString('latin1'); } catch { /* a picture */ } return s; });
   return all.join('\n').replace(/<([0-9A-Fa-f\s]+)>/g, (_, h: string) => Buffer.from(h.replace(/\s/g, ''), 'hex').toString('latin1').replace(/\0/g, ''));
 }
+/** The bookmarks as pdf.js reads them: name, level, page counted from 1, and where on the page. */
+export async function marks(b: Uint8Array) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'), doc = await getDocument({ data: b.slice(), verbosity: 0 }).promise, out: { title: string; level: number; page: number | null; dest: unknown[]; url?: string; bold: boolean; color: number[] }[] = [];
+  const walk = async (list: Awaited<ReturnType<typeof doc.getOutline>>, level: number) => { for (const o of list ?? []) { const d = typeof o.dest === 'string' ? await doc.getDestination(o.dest) : o.dest; out.push({ title: o.title, level, page: d ? (await doc.getPageIndex(d[0])) + 1 : null, dest: d ? d.slice(1).map((x: { name?: string } | number) => (typeof x === 'object' && x ? x.name : x)) : [], url: o.url ?? undefined, bold: o.bold, color: [...o.color] }); await walk(o.items, level + 1); } };
+  await walk(await doc.getOutline(), 0); return out;
+}

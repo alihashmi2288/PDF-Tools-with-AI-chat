@@ -1,16 +1,10 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef } from 'pdf-lib';
-import { expect, fx, items, open, pages, run, save, spot, test, texts } from './helpers';
+import { expect, fx, items, marks, open, pages, run, save, spot, test, texts } from './helpers';
 
 const N = PDFName.of, read = (n: string) => new Uint8Array(readFileSync(fx(n)));
 const unzip = async (b: Uint8Array) => { const z = await JSZip.loadAsync(b); return Promise.all(Object.keys(z.files).sort().map(async (name) => ({ name, bytes: await z.files[name].async('uint8array') }))); };
-/** The bookmarks as pdf.js reads them: name, level, page counted from 1, and where on the page. */
-async function marks(b: Uint8Array) {
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'), doc = await getDocument({ data: b.slice(), verbosity: 0 }).promise, out: { title: string; level: number; page: number | null; dest: unknown[]; url?: string; bold: boolean; color: number[] }[] = [];
-  const walk = async (list: Awaited<ReturnType<typeof doc.getOutline>>, level: number) => { for (const o of list ?? []) { const d = typeof o.dest === 'string' ? await doc.getDestination(o.dest) : o.dest; out.push({ title: o.title, level, page: d ? (await doc.getPageIndex(d[0])) + 1 : null, dest: d ? d.slice(1).map((x: { name?: string } | number) => (typeof x === 'object' && x ? x.name : x)) : [], url: o.url ?? undefined, bold: o.bold, color: [...o.color] }); await walk(o.items, level + 1); } };
-  await walk(await doc.getOutline(), 0); return out;
-}
 const brief = (l: Awaited<ReturnType<typeof marks>>) => l.map((m) => `${'  '.repeat(m.level)}${m.title}, ${m.page}`);
 
 test.describe('bookmarks', () => {

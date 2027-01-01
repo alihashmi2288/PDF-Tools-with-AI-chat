@@ -40,7 +40,7 @@ export function Translate() {
     if (parts.length > 60) throw new UserError('This document is too long to translate in one go. Split it into parts of about 200 pages first.', { label: 'Split PDF', href: '/tools/split' });
     for (const [i, t] of parts.entries()) {
       p(0.3 + (0.7 * i) / parts.length, parts.length > 1 ? `Translating part ${i + 1} of ${parts.length}` : 'Translating');
-      paras.push(...(await ask<{ paragraphs: Para[] }>('/api/ai/translate', { text: t, language: lang })).paragraphs);
+      paras.push(...(await ask<{ paragraphs: Para[] }>('/api/ai/translate', { text: t, language: lang }, p, 0.3 + (0.7 * i) / parts.length)).paragraphs);
     }
     return { paras, lang };
   });
@@ -83,7 +83,7 @@ export function Contract() {
   const go = () => job.run(async (p) => {
     const max = two ? 195_000 : 390_000, x = await textOf(a, max, p), y = two ? await textOf(b, max, p) : null;
     p(0.4, 'Reading every clause');
-    return { ...(await ask<Scan>('/api/ai/contract-scan', { text: x.text, revised: y?.text, role })), cut: Math.min(x.cut || 100, y?.cut || 100) % 100 };
+    return { ...(await ask<Scan>('/api/ai/contract-scan', { text: x.text, revised: y?.text, role }, p, 0.4)), cut: Math.min(x.cut || 100, y?.cut || 100) % 100 };
   });
   const slot = (i: number, title: string) => <section key={i}><h2 className="mb-2 text-lg">{title}</h2>{files[i] ? <div className="sheet flex items-center gap-3 p-4"><span className="min-w-0 flex-1 truncate font-medium">{files[i].name}</span><button className="btn btn-sm" onClick={() => { const n = [...files]; delete n[i]; setFiles(n); }}>Change</button></div> : <FileDrop exts={['pdf']} onFiles={(f) => { const n = [...files]; n[i] = f[0]; setFiles(n); }}><Notice /></FileDrop>}</section>;
   if (r) return (
@@ -141,7 +141,7 @@ export function Invoices() {
   const read = async (file: File, p: Progress, name: string): Promise<Read> => {
     const { text, cut } = await textOf(file, 390_000, p);
     p(0.4, name); // stops here when cancelled, before anything is sent
-    return { file, inv: await ask<Invoice>('/api/ai/extract-invoice', { text }), cut };
+    return { file, inv: await ask<Invoice>('/api/ai/extract-invoice', { text }, p, 0.4), cut };
   };
   const go = () => job.run(async (p) => {
     const out: Read[] = [];
@@ -199,7 +199,7 @@ export function StudyTool() {
   const job = useJob<Study>(), r = job.result;
   const startOver = () => { job.reset(); setFiles([]); };
   if (!file) return <FileDrop exts={['pdf']} onFiles={setFiles}><Notice /></FileDrop>;
-  const go = () => { setAt(0); setFlip(false); setPicked({}); job.run(async (p) => { const { text, cut } = await textOf(file, 390_000, p); p(0.4, 'Writing cards and questions'); return { ...(await ask<Study>('/api/ai/study', { text, level, count: Number(count) })), cut }; }); };
+  const go = () => { setAt(0); setFlip(false); setPicked({}); job.run(async (p) => { const { text, cut } = await textOf(file, 390_000, p); p(0.4, 'Writing cards and questions'); return { ...(await ask<Study>('/api/ai/study', { text, level, count: Number(count) }, p, 0.4)), cut }; }); };
   if (!r) return (
     <div className="max-w-xl"><FileBar file={file} onReset={startOver} /><div className="sheet grid gap-5 p-5">
       <Seg name="lv" label="Level" value={level} set={setLevel} options={[['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']]} />

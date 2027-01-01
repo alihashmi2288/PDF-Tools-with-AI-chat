@@ -48,7 +48,7 @@ export async function summarize(file: File, length: Length, language: string, pr
     const nums = [...new Set(part.map((p) => p.page))];
     progress(0.2 + (0.7 * i) / list.length, list.length > 1 ? `Reading pages ${nums[0]} to ${nums.at(-1)} of ${all.length}` : 'Writing the summary');
     try {
-      const r = await ask<Omit<Summary, 'empty' | 'unread' | 'pages'>>('/api/ai/summarize', { pages: part, length, language }), fix = (f: Fact[]) => f.map((x) => settle(x, text));
+      const r = await ask<Omit<Summary, 'empty' | 'unread' | 'pages'>>('/api/ai/summarize', { pages: part, length, language }, progress, 0.2 + (0.7 * i) / list.length), fix = (f: Fact[]) => f.map((x) => settle(x, text));
       done.push({ overview: r.overview, points: fix(r.points), dates: fix(r.dates), actions: fix(r.actions) });
     } catch (e) {
       // One part that fails is named in the result. The rest are still worth having.
@@ -60,7 +60,7 @@ export async function summarize(file: File, length: Length, language: string, pr
   if (!done.length) throw last;
   if (done.length === 1) return { ...done[0], empty, unread, pages: all.length };
   progress(0.92, 'Putting the parts together');
-  const facts = done.flatMap((d) => SECTIONS.flatMap(([k]) => d[k])), r = await ask<{ overview: string } & Record<'points' | 'dates' | 'actions', { text: string; from: number }[]>>('/api/ai/summarize', { parts: done, length, language });
+  const facts = done.flatMap((d) => SECTIONS.flatMap(([k]) => d[k])), r = await ask<{ overview: string } & Record<'points' | 'dates' | 'actions', { text: string; from: number }[]>>('/api/ai/summarize', { parts: done, length, language }, progress, 0.92);
   const back = (l: { text: string; from: number }[]) => l.map((x) => ({ text: x.text, page: facts[x.from]?.page ?? 0, quote: facts[x.from]?.quote ?? '' }));
   return { overview: r.overview, points: back(r.points), dates: back(r.dates), actions: back(r.actions), empty, unread, pages: all.length };
 }

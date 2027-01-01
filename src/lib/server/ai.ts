@@ -6,7 +6,7 @@ export const MAX_CHARS = 400_000;
 const MAX_BODY = 3_000_000;
 const PER_MINUTE = 20;
 
-class Refusal extends Error { constructor(message: string, public status: number) { super(message); } }
+class Refusal extends Error { constructor(message: string, public status: number, public pause = 0) { super(message); } }
 export const refuse = (message: string, status = 400): never => { throw new Refusal(message, status); };
 
 // Per server instance. It stops runaway loops and casual abuse; put a shared limiter in front for real traffic.
@@ -14,7 +14,7 @@ const seen = new Map<string, number[]>();
 function limit(req: NextRequest) {
   const who = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local', now = Date.now();
   const recent = (seen.get(who) ?? []).filter((t) => now - t < 60_000);
-  if (recent.length >= PER_MINUTE) refuse('That’s a lot of questions at once. Wait a minute, then try again.', 429);
+  if (recent.length >= PER_MINUTE) throw new Refusal('That’s a lot of questions at once. Wait a minute, then try again.', 429, Math.ceil((60_000 - now + recent[0]) / 1000) + 1);
   recent.push(now); seen.set(who, recent);
   if (seen.size > 5000) for (const [k, v] of seen) if (now - v.at(-1)! > 60_000) seen.delete(k);
 }
@@ -102,13 +102,16 @@ export const route = (handle: (body: any) => Promise<Response | object>) => asyn
     const out = await handle(body);
     return out instanceof Response ? out : NextResponse.json(out);
   } catch (e) {
-    if (e instanceof Refusal) return NextResponse.json({ error: e.message }, { status: e.status });
+    if (e instanceof Refusal) return NextResponse.json({ error: e.message }, { status: e.status, headers: e.pause ? { 'Retry-After': String(e.pause) } : undefined });
     const m = e instanceof Error ? e.message : '';
-    console.error('AI request failed:', m.slice(0, 300));
+    console.error('AI request failed:', m.slice(0, 300), /"quotaId"\s*:\s*"(\w+)/.exec(m)?.[1] ?? '');
     if (/API key|API_KEY|permission|403/i.test(m)) return NextResponse.json({ error: 'The site’s AI key isn’t working. The owner needs to check GEMINI_API_KEY.' }, { status: 503 });
     if (retired(e)) return NextResponse.json({ error: 'The site’s AI model has been retired. The owner needs to set GEMINI_MODEL to a current one.' }, { status: 503 });
     if (hiccup(e)) return NextResponse.json({ error: 'Google’s AI is busy right now. Try again in a minute.' }, { status: 503 });
-    if (/429|quota|exhausted/i.test(m)) return NextResponse.json({ error: 'The AI service has reached its limit for now. Try again in a few minutes.' }, { status: 429 });
+    if (/429|quota|exhausted/i.test(m)) {
+      if (/PerDay/i.test(m)) return NextResponse.json({ error: 'The AI has reached its limit for today. Try again tomorrow.' }, { status: 429 });
+      return NextResponse.json({ error: 'The AI service has reached its limit for now. Try again in a few minutes.' }, { status: 429, headers: { 'Retry-After': String(Math.min(65, Math.ceil(Number(/retryDelay"?\s*:\s*"?([\d.]+)/.exec(m)?.[1] ?? 30)) + 2)) } });
+    }
     if (/abort|timeout|timed out/i.test(m)) return NextResponse.json({ error: 'The AI took too long. Try again, or use a shorter document.' }, { status: 504 });
     if (/SAFETY|blocked/i.test(m)) return NextResponse.json({ error: 'The AI declined to answer about this content.' }, { status: 422 });
     return NextResponse.json({ error: 'The AI service couldn’t be reached. Try again in a moment.' }, { status: 502 });

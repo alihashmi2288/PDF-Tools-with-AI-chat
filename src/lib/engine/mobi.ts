@@ -14,6 +14,14 @@ const PICTURES = /^image\/(png|jpe?g|gif|bmp|webp|svg\+xml)$/;
 const kindOf = (b: Uint8Array) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif' : b[0] === 0x42 && b[1] === 0x4d ? 'image/bmp' : '');
 const dataUrl = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(b); });
 
+/** A picture from the newer kind of book. A drawing can't load the photos inside it once it's shown as a picture, so they're put into it, or used in its place when there's nothing else in it, as on most covers. */
+async function picture(src: string): Promise<Blob> {
+  const b = await (await fetch(src)).blob(), real = kindOf(new Uint8Array(await b.slice(0, 4).arrayBuffer())); if (real) return b.slice(0, b.size, real); if (b.type !== 'image/svg+xml') return b;
+  let t = await b.text(); const inside = [...new Set([...t.matchAll(/href\s*=\s*["'](blob:[^"']+)["']/g)].map((m) => m[1]))], svg = new DOMParser().parseFromString(t, 'text/html');
+  if (inside.length === 1 && svg.querySelectorAll('image').length === 1 && !svg.querySelector('path,rect,circle,ellipse,line,polyline,polygon,text,use')) return picture(inside[0]);
+  for (const u of inside) t = t.replaceAll(u, await dataUrl(await picture(u))); return new Blob([t], { type: b.type });
+}
+
 /** Says which kind of Kindle book it is, or why it can't be read. */
 async function kind(file: File): Promise<'old' | 'new'> {
   const b = new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer()), v = new DataView(b.buffer), word = (at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
@@ -61,26 +69,31 @@ export async function mobiToPdf(file: File, setup: PageSetup, progress?: Progres
   const type = await kind(file), notes: string[] = []; if (file.size > 300 * 1024 * 1024) throw new UserError('This book is larger than 300 MB, which is too much to convert here.');
   const plain = type === 'old' ? records(new Uint8Array(await file.arrayBuffer())) : null; let book: Kf8 | Mobi | null = null;
   if (!plain) { const lib = await import('@lingo-reader/mobi-parser'), warn = console.warn; console.warn = () => {}; /* the library writes the book's file name to the console */ try { book = type === 'new' ? await lib.initKf8File(file) : await lib.initMobiFile(file); } catch { throw new UserError('This book is damaged and couldn’t be read.'); } finally { console.warn = warn; } }
+  // The library stops at a stylesheet link it doesn't know, or a page with no head. Stylesheets aren't used here, so it's given the page without them.
+  if (book && type === 'new') { const lib = book as unknown as { replace(s: string): unknown }, was = lib.replace.bind(book); lib.replace = (s) => was(`<head></head><body>${s.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? s.replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>|<head[\s\S]*?<\/head>|<\/?html[^>]*>/gi, '')}</body>`); }
   try {
     const r = plain ?? (book as unknown as { mobiFile: Reader }).mobiFile, meta = book?.getMetadata(), old = type === 'old' ? oldBook(r) : null, toc = old?.toc ?? ((book!.getToc() ?? []) as Item[]), title = plain?.title || meta?.title?.trim() || baseName(file.name), author = plain?.author ?? (meta?.author ?? []).join(', '), chapters = old?.chapters ?? [];
-    if (!old) for (const c of book!.getSpine()) { const html = (book as Kf8).loadChapter(c.id)?.html; if (html) chapters.push({ id: c.id, doc: new DOMParser().parseFromString(html, 'text/html') }); }
+    if (!old) for (const c of book!.getSpine()) { const html = (book as Kf8).loadChapter(c.id)?.html; if (!html) continue; const doc = new DOMParser().parseFromString(html, 'text/html'); chapters.push({ id: c.id, doc });
+      // Books often use the same names in every chapter. All chapters end up in one document, so each gets names of its own.
+      doc.querySelectorAll('[id]').forEach((e) => { e.id = `c${c.id}-${e.id}`; }); doc.querySelectorAll('a[href^="#"]').forEach((a) => a.setAttribute('href', `#c${c.id}-${a.getAttribute('href')!.slice(1)}`)); }
     /** Where a link inside the book leads, as the name of a place in the finished pages. */
     const place = (href: string): string | null => {
       const p = href.match(/^filepos:(\d+)/); if (p) return `filepos${Number(p[1])}`; if (old || !/^kindle:pos/i.test(href)) return null; let to; try { to = book!.resolveHref(href); } catch { return null; }
-      const c = to && chapters.find((x) => x.id === to.id); if (!c) return null; let el: Element | null = null; try { el = to!.selector ? c.doc.querySelector(to!.selector) : null; } catch { /* the whole chapter, then */ } if (!el || el === c.doc.body) return `chapter-${c.id}`; return (el.id ||= `spot-${c.id}-${c.doc.querySelectorAll('[id^="spot-"]').length}`);
+      const c = to && chapters.find((x) => x.id === to.id); if (!c) return null; let el: Element | null = null; try { el = to!.selector ? c.doc.querySelector(to!.selector.replace(/^\[id="/i, `[id="c${c.id}-`)) : null; } catch { /* the whole chapter, then */ } if (!el || el === c.doc.body) return `chapter-${c.id}`; return (el.id ||= `spot-${c.id}-${c.doc.querySelectorAll('[id^="spot-"]').length}`);
     };
     toc.forEach(function name(t: Item) { place(t.href); t.children?.forEach(name); }); // names the places before the pages are drawn
     let lost = 0, body = '', shown = false; const cache = new Map<string, string>(), jobs: { el: Element; key: string; get: () => Promise<Blob | null> }[] = [];
     for (const { doc } of chapters) {
       doc.querySelectorAll('script,style,link,video,audio,iframe,object').forEach((n) => { if (/video|audio/i.test(n.nodeName)) lost++; n.remove(); });
       doc.querySelectorAll('a[href]').forEach((a) => { const h = a.getAttribute('href')!; if (/^(https?:|mailto:|#)/i.test(h)) return; const to = place(h); if (to) a.setAttribute('href', `#${to}`); else a.removeAttribute('href'); });
-      doc.querySelectorAll('img,image').forEach((el) => { const n = el.getAttribute('recindex'), src = el.getAttribute('src') ?? el.getAttribute('xlink:href') ?? el.getAttribute('href') ?? ''; if (old && n) jobs.push({ el, key: n, get: async () => old.pictures(parseInt(n)) }); else if (/^blob:/.test(src)) jobs.push({ el, key: src, get: async () => { const b = await (await fetch(src)).blob(); return PICTURES.test(b.type) ? b : b.slice(0, b.size, kindOf(new Uint8Array(await b.slice(0, 4).arrayBuffer()))); } }); else if (!/^data:/.test(src)) { el.remove(); lost++; } el.removeAttribute('width'); el.removeAttribute('height'); });
+      doc.querySelectorAll('img,image').forEach((el) => { const n = el.getAttribute('recindex'), src = el.getAttribute('src') ?? el.getAttribute('xlink:href') ?? el.getAttribute('href') ?? ''; if (old && n) jobs.push({ el, key: n, get: async () => old.pictures(parseInt(n)) }); else if (/^blob:/.test(src)) jobs.push({ el, key: src, get: () => picture(src) }); else if (!/^data:/.test(src)) { el.remove(); lost++; } el.removeAttribute('width'); el.removeAttribute('height'); });
     }
     for (const j of jobs) { let url = cache.get(j.key); if (url === undefined) { const b = await j.get().catch(() => null); url = b && PICTURES.test(b.type) ? await dataUrl(b) : ''; cache.set(j.key, url); } if (!url) { j.el.remove(); lost++; } else j.el.setAttribute(j.el.nodeName.toLowerCase() === 'img' ? 'src' : 'href', url); }
     for (const { doc, id } of chapters) if (doc.body.textContent?.trim() || doc.body.querySelector('img,image')) { shown = true; body += `<section id="chapter-${id}">${doc.body.innerHTML}</section>`; }
     if (!shown) throw new UserError('No text or pictures were found in this book.');
     let cover = ''; const c = Number(r.exth?.coverOffset ?? NaN); if (c >= 0 && c < 0xffffffff) { try { const p = r.loadResource(c).raw, t = kindOf(p); if (t) cover = await dataUrl(new Blob([p as BlobPart], { type: t })); } catch { /* the title is shown instead */ } }
-    const front = cover && ![...cache.values()].includes(cover) ? `<div class="cover-picture"><img src="${cover}" alt=""></div>` : `<div class="cover"><h1 dir="auto">${esc(title)}</h1><p dir="auto">${esc(author)}</p></div>`;
+    const first = chapters.find(({ doc }) => doc.body.textContent?.trim() || doc.body.querySelector('img,image')), opens = !first!.doc.body.textContent?.trim(); // the book already starts with its cover
+    const front = opens ? '' : cover && ![...cache.values()].includes(cover) ? `<div class="cover-picture"><img src="${cover}" alt=""></div>` : `<div class="cover"><h1 dir="auto">${esc(title)}</h1><p dir="auto">${esc(author)}</p></div>`;
     let anchors = new Map<string, { page: number; y: number }>();
     const made = await htmlToPdf(front + body, { margin: 60, ...setup, title, css: 'body{font:15px/1.6 "Times New Roman",serif} section{break-before:page} .cover{padding-top:34%;text-align:center} .cover h1{font-size:36px} .cover-picture{text-align:center} img{max-width:100%}', sealed: true, under: true, links: true, onDone: (d) => { anchors = d.anchors; const m = missingNote(d.missing); if (m) notes.push(m); } }, progress);
     const doc = await PDFDocument.load(made), marks: Parameters<typeof putMarks>[1] = [], tall = doc.getPage(0).getHeight(), add = (l: Item[], level: number) => l.forEach((t) => { const to = place(t.href), a = to ? anchors.get(to) : undefined; if (a && t.label?.trim()) marks.push({ id: `m${marks.length}`, title: t.label.trim(), level, page: a.page, y: tall - a.y }); if (t.children) add(t.children, level + 1); }); add(toc, 0);
