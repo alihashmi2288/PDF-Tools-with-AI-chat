@@ -1,23 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CATEGORIES, TOOLS, toolBySlug, toolPath, type Tool } from '@/lib/tools';
-import { Glyph } from '@/components/home/Glyph';
-import { Groups } from '@/components/home/Groups';
+import { CATEGORIES, TOOLS, toolBySlug, toolPath } from '@/lib/tools';
+import { ToolIcon } from '@/components/shell/ToolIcon';
+import { DRAWN, Glyph } from '@/components/home/Glyph';
 import { Start } from '@/components/home/Start';
 import { JsonLd } from '@/components/shell/JsonLd';
 import { MAKER, SITE_URL } from '@/lib/site';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
-
-const POPULAR = ['merge', 'compress', 'edit', 'sign', 'pdf-to-docx', 'split', 'organize', 'ocr', 'image-to-pdf', 'protect', 'redact', 'compare'].map((s) => toolBySlug(s)!);
-const SHORT: Partial<Record<Tool['cat'], string>> = { from: 'From PDF', to: 'To PDF' };
-const GROUPS = [{ id: 'popular', name: 'Most used' }, { id: 'all', name: 'All', count: TOOLS.length }, ...CATEGORIES.map((c) => ({ id: c.id, name: SHORT[c.id] ?? c.name, count: TOOLS.filter((t) => t.cat === c.id).length }))];
-
-const Cards = ({ tools }: { tools: Tool[] }) => (
-  <ul className="cards">{tools.map((t) => (
-    <li key={t.slug}><Link href={toolPath(t)}><Glyph slug={t.slug} /><b>{t.name}</b><span>{t.brief ?? t.desc}</span></Link></li>
-  ))}</ul>
-);
 
 export default function Home() {
   return (
@@ -26,30 +16,36 @@ export default function Home() {
         { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: 'Mittenfold', alternateName: new URL(SITE_URL).host, inLanguage: 'en', creator: MAKER, publisher: { '@id': `${SITE_URL}/#organization` } },
         { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, url: `${SITE_URL}/`, name: 'Mittenfold', logo: `${SITE_URL}/icon-512.png`, founder: { '@id': MAKER['@id'] } },
       ] }} />
-      <section className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 pb-4 pt-5 sm:gap-6 sm:pb-6 sm:pt-8 lg:grid-cols-2 lg:gap-12">
+      <section className="grid items-center gap-8 pb-14 pt-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pt-16">
         <div>
-          <h1 className="text-[clamp(1.9rem,3.4vw,2.75rem)] leading-[1.04] tracking-[-.035em]">Free PDF tools that run on your device</h1>
-          <p className="mt-2 max-w-[54ch] text-soft sm:mt-3 sm:text-lg">No account. <Link href="/privacy" className="underline">Files stay on your device</Link>. Ask AI sends only the text, and tells you first.</p>
+          <h1 className="text-[clamp(2.4rem,5.2vw,4rem)] leading-[1.02] tracking-[-.035em]">Free PDF tools that run on your device</h1>
+          <p className="mt-4 text-xl font-semibold">Put your PDF on the desk. Pick up any tool.</p>
+          <p className="mt-3 max-w-[46ch] text-lg text-soft">Merge, split, compress, edit, sign and convert with {TOOLS.length} tools that work inside your browser. There’s no account, and your files stay on your device. Only the Ask AI tools send a document’s text out, and they tell you first. <Link href="/privacy" className="underline">How your files are handled</Link></p>
         </div>
         <Start />
       </section>
 
-      <section aria-labelledby="tools" className="shelf">
-        <h2 id="tools" className="sr-only">Tools</h2>
-        <Groups groups={GROUPS} />
-        <div className="tray">
-          <div data-set="popular">
-            <h3 className="sr-only">Most used</h3>
-            <Cards tools={POPULAR} />
-            <a href="#all" className="flex min-h-12 items-center justify-center border-t border-line px-4 py-3 font-semibold text-blue-text hover:bg-blue-wash focus-visible:-outline-offset-4">See all {TOOLS.length} tools</a>
-          </div>
-          {CATEGORIES.map((c) => (
-            <div key={c.id} data-set={c.id}>
-              <div className="flex flex-wrap items-baseline gap-x-3 px-4 py-2.5"><h3 className="text-lg">{c.name}</h3><p className="text-[.9375rem] text-soft">{c.blurb}</p></div>
-              <Cards tools={TOOLS.filter((t) => t.cat === c.id)} />
-            </div>
+      <section aria-labelledby="popular">
+        <h2 id="popular" className="mb-4 text-2xl">Most used</h2>
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-3 xl:grid-cols-4">
+          {DRAWN.map((s) => toolBySlug(s)!).map((t) => (
+            <li key={t.slug}><Link href={toolPath(t)} className="grid h-full content-start gap-4 bg-sheet p-4 transition-colors hover:bg-blue-wash focus-visible:relative sm:p-5">
+              <Glyph slug={t.slug} /><span><span className="block text-lg font-bold leading-snug">{t.name}</span><span className="mt-1 block text-[.9375rem] text-soft">{t.desc}</span></span>
+            </Link></li>
           ))}
-        </div>
+        </ul>
+      </section>
+
+      <section aria-labelledby="all" className="mt-16">
+        <h2 id="all" className="mb-2 text-2xl">All {TOOLS.length} tools</h2>
+        {CATEGORIES.map((c) => (
+          <div key={c.id} id={c.id} className="grid gap-4 border-t border-line py-7 lg:grid-cols-[16rem_1fr]">
+            <div><h3 className="text-lg">{c.name}</h3><p className="mt-1 max-w-[34ch] text-soft">{c.blurb}</p></div>
+            <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">{TOOLS.filter((t) => t.cat === c.id).map((t) => (
+              <li key={t.slug}><Link href={toolPath(t)} className="flex items-center gap-3 rounded-md px-2 py-2.5 font-medium hover:bg-sheet"><ToolIcon name={t.icon} className="size-5 shrink-0 text-blue-text" />{t.name}</Link></li>
+            ))}</ul>
+          </div>
+        ))}
       </section>
     </>
   );
