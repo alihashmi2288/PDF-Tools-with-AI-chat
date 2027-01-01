@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { extOf } from '@/lib/tools';
 
-export function FileDrop({ exts, multiple, onFiles, label, kinds: named, compact, children }: {
+export function FileDrop({ exts, multiple, onFiles, label, kinds: named, compact, slim, children }: {
   exts: string[]; multiple?: boolean; onFiles: (f: File[]) => void; label?: string; kinds?: string; compact?: boolean; children?: React.ReactNode;
+  /** A low box for the home page. Files can then be dropped anywhere on the page. */
+  slim?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false), [problem, setProblem] = useState('');
@@ -42,7 +44,17 @@ export function FileDrop({ exts, multiple, onFiles, label, kinds: named, compact
     return () => window.removeEventListener('paste', paste);
   }, [compact]);
 
-  const drop = {
+  useEffect(() => {
+    if (!slim) return;
+    const files = (e: DragEvent) => e.dataTransfer?.types.includes('Files');
+    const on = (e: DragEvent) => { if (files(e)) { e.preventDefault(); setOver(true); } };
+    const off = (e: DragEvent) => { if (!e.relatedTarget) setOver(false); };
+    const put = (e: DragEvent) => { if (files(e)) { e.preventDefault(); setOver(false); addRef.current(e.dataTransfer!.files); } };
+    window.addEventListener('dragover', on); window.addEventListener('dragleave', off); window.addEventListener('drop', put);
+    return () => { window.removeEventListener('dragover', on); window.removeEventListener('dragleave', off); window.removeEventListener('drop', put); };
+  }, [slim]);
+
+  const drop = slim ? {} : {
     onDragOver: (e: React.DragEvent) => { e.preventDefault(); setOver(true); },
     onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); },
     onDrop: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(false); add(e.dataTransfer.files); },
@@ -51,11 +63,23 @@ export function FileDrop({ exts, multiple, onFiles, label, kinds: named, compact
   const warn = problem && <p role="alert" className="mt-2 text-[.9375rem] text-bad">{problem}</p>;
 
   if (compact) return <div {...drop}>{picker}<button type="button" className="btn w-full" onClick={() => input.current?.click()}><FileUp />{label ?? 'Add more files'}</button>{warn}</div>;
+  const fold = 'absolute -right-px -top-px bg-[linear-gradient(to_bottom_left,var(--desk)_49.5%,var(--line-strong)_49.5%_51.5%,var(--line)_51.5%)]';
+  if (slim) return (
+    <div>
+      {picker}
+      <div className={`sheet lift relative flex items-center gap-5 px-4 pb-4 pt-7 transition-colors sm:min-h-32 sm:px-7 sm:py-7 ${over ? '!border-blue !bg-blue-wash' : ''}`}>
+        <span aria-hidden className={`${fold} size-6 sm:size-8`} />
+        <button type="button" className="btn btn-main min-h-13 px-6 text-lg max-sm:w-full sm:shrink-0" onClick={() => input.current?.click()}><FileUp className="!size-6" />{label}</button>
+        <p className="text-soft max-sm:hidden">{over ? 'Let go to add it' : 'or drop it anywhere on this page, and we’ll show the tools that can use it.'}</p>
+      </div>
+      {warn}
+    </div>
+  );
   return (
     <div {...drop}>
       {picker}
       <div className={`sheet lift relative grid min-h-72 place-items-center px-6 py-12 text-center transition-colors ${over ? '!border-blue !bg-blue-wash' : ''}`}>
-        <span aria-hidden className="absolute -right-px -top-px size-12 bg-[linear-gradient(to_bottom_left,var(--desk)_49.5%,var(--line-strong)_49.5%_51.5%,var(--line)_51.5%)]" />
+        <span aria-hidden className={`${fold} size-12`} />
         <div className="grid justify-items-center gap-4">
           <button type="button" className="btn btn-main min-h-14 px-7 text-lg" onClick={() => input.current?.click()}><FileUp className="!size-6" />{label ?? (multiple ? 'Choose files' : 'Choose a file')}</button>
           <p className="text-soft">{over ? 'Let go to add it' : `or drop ${multiple && !named ? 'them' : 'it'} here. ${kinds}.`}</p>

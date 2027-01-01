@@ -74,6 +74,49 @@
   input[type="range"] { accent-color: var(--blue); width: 100%; height: 1.75rem; }
   input[type="checkbox"], input[type="radio"] { accent-color: var(--blue); width: 1.2rem; height: 1.2rem; flex: none; }
 
+  /* The home page's tools: group buttons above a tray of drawings. Buttons in fixed rows on phones, folder tabs in one row on computers. */
+  .groups { display: flex; flex-wrap: wrap; gap: .3125rem; margin-bottom: .5rem; scroll-margin-top: 4.5rem; }
+  .groups label { position: relative; flex: 1 1 auto; }
+  .groups input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .groups span { display: grid; place-items: center; min-height: 2.75rem; padding: 0 .3125rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--sheet); font-size: .875rem; font-weight: 600; white-space: nowrap; }
+  .groups small { display: none; }
+  .groups input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .groups input:focus-visible + span, .groups[data-keys] input:focus + span { outline: 3px solid var(--blue); outline-offset: 2px; position: relative; z-index: 1; }
+  .tray { overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5.875rem, 30%), 1fr)); overflow: hidden; border-block: 1px solid var(--line); margin-block: -1px; }
+  .cards li { border: solid var(--line); border-width: 0 1px 1px 0; margin: 0 -1px -1px 0; }
+  .cards a { display: grid; height: 100%; align-content: start; justify-items: center; gap: .375rem; padding: .75rem .375rem .6875rem; text-align: center; transition: background-color .15s; }
+  .cards a:hover { background: var(--blue-wash); }
+  .cards a:focus-visible { outline-offset: -3px; }
+  .cards svg { overflow: visible; height: 2.625rem; width: auto; max-width: 100%; }
+  .cards b { font-size: .90625rem; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .cards span { display: none; font-size: .875rem; line-height: 1.4; color: var(--soft); text-wrap: pretty; }
+  @media (min-width: 40rem) {
+    .groups { gap: .375rem; } .groups span { padding: 0 .625rem; font-size: .9375rem; }
+    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cards a { justify-items: start; text-align: start; gap: 0; padding: 1rem 1rem .9375rem; }
+    .cards svg { height: 3.5rem; } .cards b { margin-top: .625rem; font-size: 1.03125rem; } .cards span { display: block; margin-top: .1875rem; }
+  }
+  /* 3, 4 or 6 across, so the 12 most used always fill their rows. */
+  @media (min-width: 48rem) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 72rem) { .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @media (min-width: 64rem) {
+    .groups { position: relative; z-index: 1; flex-wrap: nowrap; gap: .25rem; margin: 0 0 -1px; padding: 0 .625rem; }
+    .groups label { flex: none; }
+    .groups span { display: flex; align-items: center; gap: .4rem; min-height: 2.875rem; padding: 0 .9rem; border-color: transparent; border-bottom: 0; border-radius: 9px 9px 0 0; background: none; color: var(--soft); font-size: .96875rem; }
+    .groups small { display: inline; font-size: .875rem; font-weight: 500; }
+    .groups label:hover span { color: var(--ink); }
+    .groups input:checked + span { background: var(--sheet); border-color: var(--line); color: var(--ink); box-shadow: inset 0 3px 0 var(--blue); }
+    .groups input:focus-visible + span, .groups[data-keys] input:focus + span { outline-offset: -4px; }
+  }
+  /* Without :has() every tool simply shows. */
+  @supports selector(:has(a)) {
+    .shelf:not(:has([value="all"]:checked)) [data-set] { display: none; }
+    .shelf:has([value="popular"]:checked) [data-set="popular"], .shelf:has([value="organize"]:checked) [data-set="organize"], .shelf:has([value="edit"]:checked) [data-set="edit"], .shelf:has([value="from"]:checked) [data-set="from"],
+    .shelf:has([value="to"]:checked) [data-set="to"], .shelf:has([value="secure"]:checked) [data-set="secure"], .shelf:has([value="ai"]:checked) [data-set="ai"] { display: block; }
+    .shelf:has([value="all"]:checked) [data-set="popular"] { display: none; }
+  }
+
   .prose { overflow-wrap: anywhere; }
   .prose > * + * { margin-top: .75rem; }
   .prose h1, .prose h2, .prose h3, .prose h4 { font-size: 1.0625rem; font-weight: 700; margin-top: 1.1rem; }
