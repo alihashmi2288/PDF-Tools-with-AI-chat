@@ -11,7 +11,7 @@ const grotesk = Schibsted_Grotesk({ variable: '--font-grotesk', subsets: ['latin
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: 'Free PDF tools online, no upload | Mittenfold', template: '%s | Mittenfold' },
-  description: 'Merge, split, compress, edit, sign, redact and convert PDFs in your browser. No account, no daily limit, and your files aren’t uploaded.',
+  description: 'Merge, split, compress, edit, sign, redact and convert PDFs in your browser. No account, no watermarks, and your files aren’t uploaded.',
   applicationName: 'Mittenfold',
   manifest: '/manifest.webmanifest',
   verification: { google: 'tCIeuPq-m4P1uW829mSGEXUHfG6Ki3EJCI2-u3-xO40' }, // Google Search Console; removing it un-verifies the site

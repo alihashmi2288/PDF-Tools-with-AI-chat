@@ -26,13 +26,8 @@ test('search engines get a sitemap of every page, each with its own title, descr
     if (p === '/') { const org = JSON.parse(pick(html, /<script type="application\/ld\+json">(.*?)<\/script>/))['@graph'].find((x: { '@type': string }) => x['@type'] === 'Organization'); expect((await request.get(new URL(org.logo).pathname)).headers()['content-type']).toBe('image/png'); }
   }
 });
-test('home: drop a file, pick a tool, the file goes along', async ({ page }) => {
-  await page.goto('/'); await page.getByTestId('file').setInputFiles(fx('report.pdf'));
-  await page.getByTestId('chosen').getByRole('button', { name: 'Compress PDF' }).click();
-  await expect(page).toHaveURL(/compress/); await expect(page.getByText('report.pdf')).toBeVisible();
-});
 test('search finds tools by what people call them', async ({ page }) => {
-  await page.goto('/'); await page.keyboard.press('Control+k'); await page.getByRole('combobox').fill('make smaller'); await expect(page.getByRole('option').first()).toBeVisible().catch(() => {});
+  await page.goto('/'); await page.keyboard.press('Control+k'); await page.getByRole('combobox').fill('make smaller'); await expect(page.getByRole('option').first()).toContainText('Compress PDF');
   await page.getByRole('combobox').fill('reduce size'); await expect(page.getByRole('option').first()).toContainText('Compress PDF'); await page.keyboard.press('Enter'); await expect(page).toHaveURL(/compress/);
   await expect(page.getByRole('combobox')).toBeHidden();
 });

@@ -20,13 +20,13 @@
 
 /* A desk with sheets of paper on it. Yellow is the highlighter and is only ever used to mark something. */
 :root {
-  --desk: #eef0f3; --sheet: #ffffff; --well: #f5f6f8; --line: #dde1e7; --line-strong: #858d9a;
+  --desk: #eef0f3; --sheet: #ffffff; --well: #f5f6f8; --line: #dde1e7; --line-strong: #858d9a; --edge: #c3cad4;
   --ink: #14181f; --soft: #525b69; --blue: #2455e6; --blue-text: #1f4bd0; --blue-wash: #e8eefd;
   --mark: #ffe45c; --good: #1a7a48; --bad: #b8232c;
   --lift: 0 1px 0 #cfd5dd, 0 10px 24px -16px rgb(20 24 31 / .35);
 }
 .dark {
-  --desk: #15171b; --sheet: #1e2126; --well: #272b32; --line: #333842; --line-strong: #79818f;
+  --desk: #15171b; --sheet: #1e2126; --well: #272b32; --line: #333842; --line-strong: #79818f; --edge: #474e5a;
   --ink: #eef1f5; --soft: #a9b1be; --blue: #3d6bf5; --blue-text: #93affc; --blue-wash: #222d4d;
   --mark: #ffe45c; --good: #5bc98d; --bad: #ff8a8f;
   --lift: 0 1px 0 #000, 0 12px 28px -16px rgb(0 0 0 / .8);
@@ -73,6 +73,95 @@
   .hl { background: linear-gradient(transparent 12%, var(--mark) 12% 90%, transparent 90%); color: #14181f; padding: 0 .1em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   input[type="range"] { accent-color: var(--blue); width: 100%; height: 1.75rem; }
   input[type="checkbox"], input[type="radio"] { accent-color: var(--blue); width: 1.2rem; height: 1.2rem; flex: none; }
+
+  /* The "All tools" menu. On computers it opens over the top bar in five columns, so every tool shows without scrolling. */
+  .all-tools { margin: .5rem auto auto; max-height: calc(100dvh - 1rem); }
+  .all-tools .menu-top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: .75rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--sheet); }
+  .all-tools nav { padding: 1.25rem; columns: 1; column-gap: 2rem; }
+  .all-tools [data-cat] { margin-bottom: 1.5rem; break-inside: avoid; }
+  .all-tools [data-cat] p { margin-bottom: .25rem; padding-inline: .5rem; font-weight: 700; }
+  .all-tools [data-cat] a { display: flex; align-items: center; gap: .75rem; padding: .5rem; border-radius: 6px; }
+  .all-tools [data-cat] a:hover { background: var(--blue-wash); }
+  @media (min-width: 40rem) { .all-tools nav { columns: 2; } }
+  @media (min-width: 64rem) { .all-tools nav { columns: 3; } }
+  @media (min-width: 72rem) {
+    .all-tools .menu-top { padding: .375rem 1rem .375rem 1.5rem; }
+    .all-tools nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: max-content 1fr; gap: .625rem .5rem; padding: .5rem 1rem; }
+    .all-tools [data-cat] { grid-row: 1 / span 2; margin: 0; }
+    .all-tools [data-cat="from"] { grid-area: 1 / 3; } .all-tools [data-cat="secure"] { grid-area: 2 / 3; } .all-tools [data-cat="to"] { grid-column: 4; } .all-tools [data-cat="ai"] { grid-column: 5; }
+    .all-tools [data-cat] a { gap: .625rem; font-size: .9375rem; }
+  }
+  @media (min-width: 72rem) and (pointer: fine) {
+    .all-tools .menu-top button { width: 2rem; min-width: 0; height: 2rem; min-height: 0; padding: 0; }
+    .all-tools [data-cat] a { padding-block: .21875rem; line-height: 1.25rem; }
+  }
+  /* Short windows, such as a laptop set to 150%. */
+  @media (min-width: 72rem) and (max-height: 38.5rem) and (pointer: fine) { .all-tools [data-cat] a { padding-block: .15625rem; } }
+
+  /* The top bar's "Convert PDF" menu. */
+  .convert-menu { position: absolute; top: calc(100% + .5rem); left: 50%; translate: -50%; display: grid; grid-template-columns: repeat(2, max-content); gap: 0 1.25rem; padding: 1rem .875rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); box-shadow: var(--lift); }
+  .convert-menu p { margin-bottom: .25rem; padding-inline: .625rem; font-weight: 700; }
+  .convert-menu a { display: flex; align-items: center; gap: .625rem; padding: .5rem .625rem; border-radius: 6px; line-height: 1.25rem; }
+  .convert-menu a:hover { background: var(--blue-wash); } .convert-menu a[aria-current] { font-weight: 600; }
+  .convert-menu small { color: var(--soft); font-size: .875rem; }
+  .convert-menu .all { margin-top: .25rem; color: var(--blue-text); font-size: .9375rem; font-weight: 600; }
+
+  /* The home page's search box. Phones keep the button in the top bar, so more tools show first. */
+  .home-search { display: none; }
+  @media (min-width: 40rem) {
+    .home-search { display: flex; align-items: center; gap: .75rem; width: min(36rem, 100%); min-height: 3.25rem; margin: 1.125rem auto 0; padding: 0 1rem; border: 1.5px solid var(--line-strong); border-radius: 10px; background: var(--sheet); color: var(--soft); font-size: 1.0625rem; text-align: start; cursor: text; transition: border-color .15s; }
+    .home-search:hover { border-color: var(--blue); }
+    .home-search svg { flex: none; width: 1.25rem; height: 1.25rem; } .home-search span { flex: 1; } .home-search kbd { font: inherit; font-size: .875rem; }
+  }
+
+  /* The home page's tools. Group buttons above separate cards. */
+  .groups { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.125rem; scroll-margin-top: 4.5rem; }
+  .groups label { position: relative; flex: 1 1 auto; }
+  .groups input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .groups span { display: grid; place-items: center; min-height: 2.75rem; padding: 0 .25rem; border: 1px solid var(--edge); border-radius: 8px; background: var(--sheet); font-size: .875rem; font-weight: 600; white-space: nowrap; }
+  .groups small { display: none; }
+  .groups input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .groups input:focus-visible + span, .groups[data-keys] input:focus + span { outline: 3px solid var(--blue); outline-offset: 2px; position: relative; z-index: 1; }
+  .group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem .75rem; margin-bottom: 1rem; }
+  .group-head h3 { padding-bottom: .25rem; border-bottom: 3px solid #ffd23f; font-size: 1.625rem; line-height: 1.15; letter-spacing: -.025em; } /* the logo's yellow */
+  .group-head small { font-size: 1rem; color: var(--soft); }
+  .group-head p { flex-basis: 100%; font-size: 1.0625rem; color: var(--soft); }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .cards a { display: grid; height: 100%; align-content: start; justify-items: center; gap: .625rem; padding: 1.125rem .5rem 1rem; border: 1px solid var(--edge); border-radius: 10px; background: var(--sheet); text-align: center; transition: background-color .15s, border-color .15s; }
+  .cards a:hover { background: var(--blue-wash); border-color: var(--blue); }
+  .cards svg { overflow: visible; height: 3.25rem; width: auto; max-width: 100%; }
+  .cards b { font-size: 1rem; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .cards span { display: none; font-size: .875rem; line-height: 1.4; color: var(--soft); text-wrap: balance; }
+  .more { display: flex; align-items: center; justify-content: center; min-height: 3rem; margin-top: .75rem; padding: .75rem 1rem; border: 1px solid var(--edge); border-radius: 10px; background: var(--sheet); color: var(--blue-text); font-weight: 600; }
+  .more:hover { background: var(--blue-wash); border-color: var(--blue); }
+  /* Two even rows of four group buttons. */
+  @media (min-width: 22rem) and (max-width: 39.99rem) { .groups label:nth-of-type(-n+4) { flex-basis: 21%; } }
+  @media (min-width: 40rem) {
+    .groups span { padding: 0 .5rem; font-size: .9375rem; }
+    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cards a { gap: 0; padding: 1.125rem 1rem 1rem; }
+    .cards svg { height: 3.5rem; } .cards b { margin-top: .75rem; font-size: 1.03125rem; } .cards span { display: block; margin-top: .1875rem; }
+  }
+  /* 2, 3, 4 or 6 across, so the 12 most used always fill their rows. */
+  @media (min-width: 48rem) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 72rem) { .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); } .cards a { padding-inline: .8125rem; } }
+  @media (min-width: 64rem) {
+    .groups { justify-content: center; margin-bottom: 1rem; }
+    .groups label { flex: none; }
+    .groups span { display: flex; align-items: center; gap: .4rem; padding: 0 .8125rem; }
+    .groups small { display: inline; font-size: .875rem; font-weight: 500; color: var(--soft); }
+    .groups input:checked + span small { color: inherit; }
+    .groups label:hover input:not(:checked) + span { background: var(--blue-wash); border-color: var(--blue); }
+  }
+  /* Without :has() every tool simply shows. */
+  @supports selector(:has(a)) {
+    .shelf:not(:has([value="all"]:checked)) [data-set] { display: none; }
+    .shelf:has([value="popular"]:checked) [data-set="popular"], .shelf:has([value="organize"]:checked) [data-set="organize"], .shelf:has([value="edit"]:checked) [data-set="edit"], .shelf:has([value="from"]:checked) [data-set="from"],
+    .shelf:has([value="to"]:checked) [data-set="to"], .shelf:has([value="secure"]:checked) [data-set="secure"], .shelf:has([value="ai"]:checked) [data-set="ai"] { display: block; }
+    .shelf:has([value="all"]:checked) [data-set="popular"] { display: none; }
+    /* All tools: each group stands apart, with a line above it. */
+    .shelf:has([value="all"]:checked) [data-set="popular"] ~ [data-set] ~ [data-set] { margin-top: 2.25rem; padding-top: 2rem; border-top: 2px solid var(--edge); }
+  }
 
   .prose { overflow-wrap: anywhere; }
   .prose > * + * { margin-top: .75rem; }

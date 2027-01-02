@@ -36,7 +36,7 @@ test('hands the file to Redact, and what Redact saves passes the check', async (
 test('is listed in the menu, search, sitemap and beside Redact', async ({ page, request }) => {
   expect(await (await request.get('/sitemap.xml')).text()).toContain('/tools/check-redaction<');
   await page.goto('/tools/redact'); await expect(page.locator('main a[href="/tools/check-redaction"]')).toHaveCount(1);
-  await page.goto('/'); await expect(page.locator('main a[href="/tools/check-redaction"]').first()).toBeVisible(); await page.keyboard.press('Control+k'); await page.getByRole('combobox').or(page.getByRole('searchbox')).first().fill('redaction checker'); await expect(page.getByRole('dialog').getByText('Check a redacted PDF')).toBeVisible();
+  await page.goto('/'); await page.getByRole('radio', { name: /^Sign and secure/ }).check({ force: true }); await expect(page.locator('main a[href="/tools/check-redaction"]').first()).toBeVisible(); await page.keyboard.press('Control+k'); await page.getByRole('combobox').or(page.getByRole('searchbox')).first().fill('redaction checker'); await expect(page.getByRole('dialog').getByText('Check a redacted PDF')).toBeVisible();
 });
 test('damaged and locked files are explained', async ({ page }) => {
   await open(page, 'check-redaction', 'redact/locked.pdf'); await expect(page.getByRole('alert').first()).toContainText('password'); await page.getByTestId('file').first().setInputFiles(fx('redact/damaged.pdf')); await expect(page.getByRole('alert').first()).toContainText('damaged');
